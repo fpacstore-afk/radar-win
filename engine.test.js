@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCSV,sizePosition,aggregate15,analyze,backtest,binaryStudy} from './engine.js';
+
+test('CSV rejects reversed and malformed candles, accepts session gaps',()=>{
+  const header='time,open,high,low,close,volume\n';
+  const line=(t,o,h,l,c)=>`${t},${o},${h},${l},${c},100\n`;
+  assert.equal(parseCSV(header+line(1800000000,100,110,95,105)+line(1800000300,105,111,100,110)).length,2);
+  assert.equal(parseCSV(header+line(1800000000,100,110,95,105)+line(1800086400,105,111,100,110)).length,2);
+  assert.throws(()=>parseCSV(header+line(1800000000,100,110,95,105)+line(1800000300,105,101,100,110)),/inválido/);
+  assert.throws(()=>parseCSV(header+line(1800000300,100,110,95,105)+line(1800000000,105,111,100,110)),/ordem/);
+  assert.throws(()=>parseCSV(header+line(1800000000,100,110,95,105)+line(1800000600,105,111,100,110)),/lacunas/);
+});
+
+test('risk capped by stop cost, daily loss and margin',()=>{
+  assert.deepEqual(sizePosition({bankroll:1000,riskPct:2,stopPoints:50,feePerContract:2,marginPerContract:155}).contracts,1);
+  assert.equal(sizePosition({bankroll:1000,riskPct:2,stopPoints:50,feePerContract:2,dailyLoss:15,maxDailyLoss:20}).contracts,0);
+  assert.equal(sizePosition({bankroll:200,riskPct:100,stopPoints:5,marginPerContract:155}).contracts,1);
+});
+
+test('15-minute bars exclude incomplete groups and stale data suppresses signals',()=>{
+  const start=1800000000-Math.floor(1800000000/900)*900;
+  const base=1800000000-start;
+  const candles=Array.from({length:77},(_,i)=>({time:base+i*300,open:100000+i*10,high:100020+i*10,low:99990+i*10,close:100010+i*10,volume:100}));
+  assert.equal(aggregate15(candles).length,25);
+  assert.equal(analyze(candles,{bankroll:10000,now:candles.at(-1).time+1800}).status,'wait');
+  const s=analyze(candles,{bankroll:10000,now:candles.at(-1).time,manualStopPoints:50,manualTargetPoints:100});
+  assert.equal(s.status,'buy');
+  assert.equal(s.entry-s.stop,50);
+  assert.equal(s.target-s.entry,100);
+  assert.equal(s.confidence,null);
+  assert.equal(binaryStudy(candles).confidence,null);
+  assert.equal(backtest(candles).winRate,null);
+});
