@@ -1,10 +1,10 @@
-import { parseCSV, analyze, backtest, binaryStudy } from './engine.js';
+import { parseCSV, analyze, binaryStudy, compareStrategies } from './engine.js';
 
 const KEY = 'win-lab-v1';
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}) : '—';
-const num = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—';
+const num = n => n!==null&&n!==undefined&&Number.isFinite(Number(n)) ? Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—';
 const readNumber = (id, fallback=0) => { const v = Number(String($(id)?.value ?? '').replace(',','.')); return Number.isFinite(v) ? v : fallback; };
 const stored = (() => {try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}})();
 let candles = [];
@@ -14,11 +14,11 @@ let currentAnalysis = null;
 
 function save() {
   const settings = {};
-  for (const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput']) if ($(id)) settings[id] = $(id).value;
+  for (const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput']) if ($(id)) settings[id] = $(id).value;
   localStorage.setItem(KEY, JSON.stringify({settings,journal}));
 }
 function notice(message, error=false) { const node=$('statusLabel'); if(node){node.textContent=message;node.dataset.error=error?'true':'false';} }
-function options() {return {bankroll:readNumber('accountInput'),riskPct:readNumber('riskInput',1),dailyLoss:readNumber('dailyLossInput'),maxDailyLoss:readNumber('maxDailyLossInput'),feePerContract:readNumber('feeInput'),marginPerContract:readNumber('marginInput',155),manualStopPoints:readNumber('stopInput'),manualTargetPoints:readNumber('targetInput')};}
+function options() {return {bankroll:readNumber('accountInput'),riskPct:readNumber('riskInput',1),dailyLoss:readNumber('dailyLossInput'),maxDailyLoss:readNumber('maxDailyLossInput'),feePerContract:readNumber('feeInput'),marginPerContract:readNumber('marginInput',155),manualStopPoints:readNumber('stopInput'),manualTargetPoints:readNumber('targetInput'),strategy:$('strategyInput')?.value||'filtered',slippagePoints:readNumber('slippageInput',5)};}
 function setMode(mode) {
  activeMode=mode;
  $('modeWin')?.classList.toggle('active',mode==='win');
@@ -41,24 +41,24 @@ function renderAnalysis() {
  const opt=options();
  try {
  if(activeMode==='binary'){
-   const s=binaryStudy(candles);
+   const s=binaryStudy(candles,opt);
    if(panel)panel.innerHTML=`<span class="eyebrow">ESTUDO · EXPIRAÇÃO 5 MIN</span><h2>${({up:'Alta',down:'Baixa',wait:'Aguardar'})[s.status]||'Aguardar'}</h2><p>${escapeHTML(s.reason)}</p><small>Probabilidade: indisponível sem calibração independente. Registro simulado; não envia ordens.</small>`;
    if(risk)risk.innerHTML='<p>Opções binárias têm risco de perda integral do valor aplicado. Defina um teto por operação e registre os resultados no diário.</p>';
  } else {
   const s=analyze(candles,opt);currentAnalysis=s;
   const label={buy:'Possível compra',sell:'Possível venda',wait:'Aguardar'}[s.status]||'Aguardar';
-  if(panel)panel.innerHTML=`<span class="eyebrow">ANÁLISE EM CANDLES FECHADOS · WIN</span><h2>${label}</h2><p>${escapeHTML(s.reason)}</p><div class="signal-values"><span>Entrada <strong>${num(s.entry)}</strong></span><span>Stop <strong>${num(s.stop)}</strong></span><span>Alvo <strong>${num(s.target)}</strong></span></div><small>Taxa estimada: indisponível sem backtest fora da amostra e calibração. Não é sinal ao vivo.</small>`;
+  if(panel)panel.innerHTML=`<span class="eyebrow">${opt.strategy==='filtered'?'FILTROS ADX + RSI + CANDLE':'REGRA ORIGINAL'} · WIN</span><h2>${label}</h2><p>${escapeHTML(s.reason)}</p><div class="signal-values"><span>Entrada <strong>${num(s.entry)}</strong></span><span>Stop <strong>${num(s.stop)}</strong></span><span>Alvo <strong>${num(s.target)}</strong></span></div><small>Taxa estimada: indisponível sem validação independente. Não é sinal ao vivo.</small>`;
   if(risk)risk.innerHTML=`<div class="metric"><span>Risco máximo por operação</span><strong>${brl(opt.bankroll*opt.riskPct/100)}</strong></div><div class="metric"><span>Contratos pelo stop e margem</span><strong>${num(s.contracts??0)}</strong></div><div class="metric"><span>Perda estimada no stop</span><strong>${brl(s.riskBRL??0)}</strong></div><small>WIN: R$ 0,20/ponto por contrato. Considere custos, slippage e execução real. Se o mínimo de 1 contrato exceder o limite, aguarde.</small>`;
  }
- const bt=backtest(candles,opt);
- if(stats)stats.innerHTML=`<div class="metric"><span>Operações simuladas</span><strong>${num(bt.trades)}</strong></div><div class="metric"><span>Acertos / erros</span><strong>${num(bt.wins)} / ${num(bt.losses)}</strong></div><div class="metric"><span>Resultado histórico</span><strong>${brl(bt.netBRL)}</strong></div><small>Acerto bruto: ${bt.winRate==null?'amostra insuficiente':num(bt.winRate*100)+'%'} · Histórico não prevê resultados futuros. Verifique custos e dados.</small>`;
+ const comparison=compareStrategies(candles,opt);
+ if(stats)stats.innerHTML=comparison.ready?`<div class="metric"><span>Trecho reservado</span><strong>30% finais</strong></div><div class="metric"><span>Regra original · sinais</span><strong>${num(comparison.baseline.trades)}</strong></div><div class="metric"><span>Regra original · líquido</span><strong>${brl(comparison.baseline.netBRL)}</strong></div><div class="metric"><span>Regra filtrada · sinais</span><strong>${num(comparison.filtered.trades)}</strong></div><div class="metric"><span>Regra filtrada · líquido</span><strong>${brl(comparison.filtered.netBRL)}</strong></div><small>Acertos original: ${comparison.baseline.winRate==null?'amostra insuficiente':num(comparison.baseline.winRate*100)+'%'} · filtrada: ${comparison.filtered.winRate==null?'amostra insuficiente':num(comparison.filtered.winRate*100)+'%'}. Entrada na abertura seguinte, custos e derrapagem. ${escapeHTML(comparison.reason)}</small>`:`<p>${escapeHTML(comparison.reason)}</p>`;
  }catch(e){notice('Falha na análise: '+e.message,true);}
 }
 function renderJournal(){const root=$('journalList');if(!root)return;root.innerHTML=journal.length?journal.slice().reverse().map(j=>`<div class="journal-row"><span>${escapeHTML(j.date)} · ${escapeHTML(j.type)}</span><strong class="${j.amount>=0?'positive':'negative'}">${brl(j.amount)}</strong><small>${escapeHTML(j.note)}</small></div>`).join(''):'<p>Nenhuma operação registrada.</p>';}
 function init(){
  for(const [id,value] of Object.entries(stored.settings||{})) if($(id))$(id).value=value;
- for(const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput']) $(id)?.addEventListener('input',()=>{save();renderAnalysis();});
- $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const parsed=parseCSV(await file.text());if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');candles=parsed;const source=$('sourceLabel');if(source)source.textContent=`CSV: ${file.name} · ${parsed.length} candles`;notice(`Arquivo importado: ${parsed.length} candles. Dados locais, sem conexão ao vivo.`);renderChart();renderAnalysis();}catch(err){candles=[];renderChart();renderAnalysis();notice('CSV inválido: '+err.message,true);}});
+ for(const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput']) $(id)?.addEventListener('input',()=>{save();renderAnalysis();});
+ $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const parsed=parseCSV(await file.text());if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');candles=parsed;const last=new Date(parsed.at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});const source=$('sourceLabel');if(source)source.textContent=`CSV: ${file.name} · ${parsed.length} candles`;if($('data-range'))$('data-range').textContent=`${parsed.length} candles · último: ${last}`;if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';notice(`Arquivo importado: ${parsed.length} candles. Dados locais, sem conexão ao vivo.`);renderChart();renderAnalysis();}catch(err){candles=[];renderChart();renderAnalysis();notice('CSV inválido: '+err.message,true);}});
  $('modeWin')?.addEventListener('click',()=>setMode('win'));
  $('modeBinary')?.addEventListener('click',()=>setMode('binary'));
  $('analyzeBtn')?.addEventListener('click',renderAnalysis);
