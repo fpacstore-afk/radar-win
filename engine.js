@@ -50,6 +50,28 @@ function atr(candles,length=14) {
   });
   return ranges.reduce((a,b)=>a+b,0)/ranges.length;
 }
+function rsi(values, length=14) {
+  const changes=values.slice(-length-1).map((v,i,a)=>i ? v-a[i-1] : 0).slice(1);
+  const gain=changes.reduce((s,v)=>s+Math.max(0,v),0)/length;
+  const loss=changes.reduce((s,v)=>s+Math.max(0,-v),0)/length;
+  return loss===0 ? 100 : 100-100/(1+gain/loss);
+}
+function adx(candles,length=14) {
+  if(candles.length<length*2+1)return null;
+  const tr=[],plus=[],minus=[];
+  for(let i=1;i<candles.length;i++){
+    const c=candles[i],p=candles[i-1],up=c.high-p.high,down=p.low-c.low;
+    tr.push(Math.max(c.high-c.low,Math.abs(c.high-p.close),Math.abs(c.low-p.close)));
+    plus.push(up>down&&up>0?up:0);minus.push(down>up&&down>0?down:0);
+  }
+  const smooth=(arr,i)=>arr.slice(i-length+1,i+1).reduce((a,b)=>a+b,0);
+  const dx=[];
+  for(let i=length-1;i<tr.length;i++){
+    const range=smooth(tr,i),p=range?100*smooth(plus,i)/range:0,m=range?100*smooth(minus,i)/range:0;
+    dx.push(p+m?100*Math.abs(p-m)/(p+m):0);
+  }
+  return dx.slice(-length).reduce((a,b)=>a+b,0)/length;
+}
 export function aggregate15(candles) {
   const groups=new Map();
   for(const c of candles){const bucket=Math.floor(c.time/900)*900; const g=groups.get(bucket); if(!g) groups.set(bucket,{time:bucket,open:c.open,high:c.high,low:c.low,close:c.close,volume:c.volume,count:1}); else {g.high=Math.max(g.high,c.high);g.low=Math.min(g.low,c.low);g.close=c.close;g.volume+=c.volume;g.count++;}}
@@ -59,18 +81,26 @@ export function analyze(candles,options={}) {
   const wait=(reason,metrics={})=>({status:'wait',reason,entry:null,stop:null,target:null,contracts:0,riskBRL:0,confidence:null,metrics});
   if(!Array.isArray(candles)||candles.length<75) return wait('Aguardando pelo menos 75 candles válidos de 5 minutos.');
   const now=Number(options.now??Date.now()/1000),last=candles.at(-1);
-  if(!finite(now)||now-last.time>900||now<last.time) return wait('Dados desatualizados ou relógio incompatível. Atualize a fonte antes de analisar.');
+  if(!finite(now)||now-last.time>900||now<last.time+300) return wait('Último candle ainda aberto, dados desatualizados ou relógio incompatível. Aguarde fechamento ou atualize a fonte.');
   const bars=aggregate15(candles);
-  if(bars.length<20) return wait('Aguardando 20 candles completos de 15 minutos.');
+  if(bars.length<(options.strategy==='filtered'?30:20)) return wait('Aguardando candles completos de 15 minutos.');
   const closes=bars.map(c=>c.close),fast=ema(closes,9),slow=ema(closes,20),volatility=atr(bars);
   const session= candles.filter(c=> new Date(c.time*1000).toISOString().slice(0,10)===new Date(last.time*1000).toISOString().slice(0,10));
   const volume=session.reduce((sum,c)=>sum+c.volume,0);
   const vwap=volume>0?session.reduce((sum,c)=>sum+((c.high+c.low+c.close)/3)*c.volume,0)/volume:null;
-  const metrics={ema9:fast,ema20:slow,vwap,atr15:volatility,candles15:bars.length};
+  const strength=adx(bars),momentum=rsi(closes);
+  const metrics={ema9:fast,ema20:slow,vwap,atr15:volatility,adx14:strength,rsi14:momentum,candles15:bars.length};
   if(!vwap) return wait('Volume ausente: VWAP indisponível. Informe volume real no CSV.',metrics);
   if(volatility<10||Math.abs(fast-slow)<TICK) return wait('Tendência ou volatilidade insuficiente; sem sinal.',metrics);
   const status=fast>slow&&last.close>vwap?'buy':fast<slow&&last.close<vwap?'sell':'wait';
   if(status==='wait') return wait('EMA e VWAP não concordam; aguarde.',metrics);
+  if(options.strategy==='filtered') {
+    const last15=bars.at(-1);
+    if(strength<20) return wait('Filtro: ADX abaixo de 20; tendência fraca.',metrics);
+    if(status==='buy'&&(momentum<50||momentum>70)||status==='sell'&&(momentum>50||momentum<30)) return wait('Filtro: RSI fora da faixa definida para a direção.',metrics);
+    if(status==='buy'&&last15.close<=last15.open||status==='sell'&&last15.close>=last15.open) return wait('Filtro: último candle de 15 min não confirmou a direção.',metrics);
+    if(Math.abs(last.close-vwap)>volatility*1.5) return wait('Filtro: preço distante da VWAP; risco de entrada esticada.',metrics);
+  }
   const requested=Number(options.manualStopPoints);
   const entry=roundTick(last.close),stopPoints=finite(requested)&&requested>0?Math.max(TICK,roundTick(requested)):Math.max(20,roundTick(volatility*.65));
   const requestedTarget=Number(options.manualTargetPoints);
@@ -84,29 +114,53 @@ export function analyze(candles,options={}) {
 export function backtest(candles, options={}) {
   const records=[];
   if(!Array.isArray(candles)||candles.length<80) return {trades:0,wins:0,losses:0,winRate:null,netBRL:0,records};
-  // Decisions at completed bars; outcome checked only on future candles, with pessimistic same-bar fills.
-  for(let i=74;i<candles.length-1;i+=3){
-    const s=analyze(candles.slice(0,i+1),{...options,now:candles[i].time});
+  const slip=Number(options.slippagePoints??5);
+  if(!finite(slip)||slip<0||slip%TICK!==0) throw Error('Derrapagem deve ser múltiplo não negativo de 5 pontos.');
+  const from=Math.max(74,Number(options.fromIndex??74)),to=Math.min(candles.length,Number(options.toIndex??candles.length));
+  let equity=Number(options.bankroll||0),dailyLoss=0,day='';
+  for(let i=from;i<to-1;i++){
+    const currentDay=new Date(candles[i].time*1000).toISOString().slice(0,10);
+    if(currentDay!==day){day=currentDay;dailyLoss=0;}
+    // Only decide on a completed 15m candle. Enter at the NEXT 5m open.
+    if(candles[i].time%900!==600||candles[i+1].time-candles[i].time!==300)continue;
+    const horizon=candles.slice(i+1,i+13);
+    if(horizon.length<12||horizon.some((c,k)=>c.time!==candles[i].time+(k+1)*300||new Date(c.time*1000).toISOString().slice(0,10)!==day))continue;
+    const s=analyze(candles.slice(0,i+1),{...options,bankroll:equity,dailyLoss,now:candles[i].time+300});
     if(s.status==='wait')continue;
-    let exit=null;
-    for(let j=i+1;j<Math.min(i+13,candles.length);j++){
-      const c=candles[j];const stopHit=s.status==='buy'?c.low<=s.stop:c.high>=s.stop;
-      const targetHit=s.status==='buy'?c.high>=s.target:c.low<=s.target;
-      if(stopHit||targetHit){exit=stopHit?s.stop:s.target;break;}
-      if(j===Math.min(i+12,candles.length-1)) exit=c.close;
+    const direction=s.status==='buy'?1:-1;
+    const entry=candles[i+1].open+direction*slip;
+    const stopDistance=Math.abs(s.entry-s.stop),targetDistance=Math.abs(s.entry-s.target);
+    const stop=entry-direction*stopDistance,target=entry+direction*targetDistance;
+    let exit=null,exitIndex=i+1;
+    for(let j=i+1;j<Math.min(i+13,to);j++){
+      const c=candles[j];const stopHit=s.status==='buy'?c.low<=stop:c.high>=stop;
+      const targetHit=s.status==='buy'?c.high>=target:c.low<=target;
+      if(stopHit||targetHit){exit=stopHit?(direction===1?Math.min(stop,c.open):Math.max(stop,c.open)):target;exitIndex=j;break;}
+      if(j===Math.min(i+12,to-1)){exit=c.close;exitIndex=j;}
     }
     if(exit===null)continue;
-    const points=(exit-s.entry)*(s.status==='buy'?1:-1);
+    const points=(exit-entry)*direction-slip;
     const net=points*POINT_BRL*s.contracts-Number(options.feePerContract||0)*s.contracts;
-    records.push({time:candles[i].time,direction:s.status,entry:s.entry,exit,netBRL:Math.round(net*100)/100});
-    i+=12;
+    const netBRL=Math.round(net*100)/100;
+    records.push({time:candles[i].time,direction:s.status,entry,exit,contracts:s.contracts,netBRL});
+    equity+=netBRL;dailyLoss+=Math.max(0,-netBRL);
+    i=exitIndex;
   }
   const wins=records.filter(r=>r.netBRL>0).length,losses=records.length-wins;
   return {trades:records.length,wins,losses,winRate:records.length>=30?wins/records.length:null,netBRL:Math.round(records.reduce((sum,r)=>sum+r.netBRL,0)*100)/100,records};
 }
 
-export function binaryStudy(candles){
+export function compareStrategies(candles,options={}) {
+  if(!Array.isArray(candles)||candles.length<240)return {ready:false,reason:'Importe ao menos 240 candles para comparar estratégias em um período reservado.'};
+  const split=Math.floor(candles.length*.7);
+  const summarize=bt=>({trades:bt.trades,wins:bt.wins,winRate:bt.winRate,netBRL:bt.netBRL});
+  const baseline=summarize(backtest(candles,{...options,strategy:'baseline',fromIndex:split}));
+  const filtered=summarize(backtest(candles,{...options,strategy:'filtered',fromIndex:split}));
+  return {ready:true,splitTime:candles[split].time,baseline,filtered,reason:'Comparação descritiva nos últimos 30% do arquivo. Regras fixas, sem ajuste nesse trecho; não constitui previsão calibrada.'};
+}
+
+export function binaryStudy(candles,options={}){
   if(!Array.isArray(candles)||candles.length<75) return {status:'wait',reason:'Importe pelo menos 75 candles de 5 minutos.',confidence:null};
-  const signal=analyze(candles,{bankroll:1000000,riskPct:1,now:candles.at(-1).time});
+  const signal=analyze(candles,{...options,bankroll:1000000,riskPct:1,maxDailyLoss:0,dailyLoss:0,now:Date.now()/1000});
   return {status:signal.status==='buy'?'up':signal.status==='sell'?'down':'wait',reason:signal.status==='wait'?signal.reason:'Cenário hipotético para observar o próximo candle de 5 minutos; sem promessa de resultado.',confidence:null};
 }
