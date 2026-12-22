@@ -1,4 +1,4 @@
-import { parseCSV, analyze, binaryStudy, compareStrategies } from './engine.js';
+import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js';
 
 const KEY = 'win-lab-v1';
 const $ = id => document.getElementById(id);
@@ -7,14 +7,18 @@ const brl = n => Number.isFinite(Number(n)) ? Number(n).toLocaleString('pt-BR',{
 const num = n => n!==null&&n!==undefined&&Number.isFinite(Number(n)) ? Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2}) : '—';
 const readNumber = (id, fallback=0) => { const v = Number(String($(id)?.value ?? '').replace(',','.')); return Number.isFinite(v) ? v : fallback; };
 const stored = (() => {try{return JSON.parse(localStorage.getItem(KEY))||{}}catch{return {}}})();
-let candles = [];
+const feeds = {win:[],binary:{}};
+const sources = {win:'',binary:{}};
+const assetKey=()=>($('binaryAssetInput')?.value||'EUR/USD');
+const getCandles=()=>activeMode==='win'?feeds.win:(feeds.binary[assetKey()]||[]);
+const getSource=()=>activeMode==='win'?sources.win:sources.binary[assetKey()];
 let activeMode = 'win';
 let journal = Array.isArray(stored.journal) ? stored.journal : [];
 let currentAnalysis = null;
 
 function save() {
   const settings = {};
-  for (const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput']) if ($(id)) settings[id] = $(id).value;
+  for (const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput','binaryAssetInput','payoutInput']) if ($(id)) settings[id] = $(id).value;
   localStorage.setItem(KEY, JSON.stringify({settings,journal}));
 }
 function notice(message, error=false) { const node=$('statusLabel'); if(node){node.textContent=message;node.dataset.error=error?'true':'false';} }
@@ -23,42 +27,58 @@ function setMode(mode) {
  activeMode=mode;
  $('modeWin')?.classList.toggle('active',mode==='win');
  $('modeBinary')?.classList.toggle('active',mode==='binary');
+ $('modeWin')?.setAttribute('aria-selected',String(mode==='win'));
+ $('modeBinary')?.setAttribute('aria-selected',String(mode==='binary'));
+ if($('binaryFields'))$('binaryFields').hidden=mode!=='binary';
+ if($('chart-title'))$('chart-title').textContent=mode==='win'?'WIN · Candles de 5 minutos':`${$('binaryAssetInput')?.value||'Ativo binário'} · Candles de 5 minutos`;
+ if($('sourceLabel'))$('sourceLabel').textContent=getSource()||'● Aguardando dados';
+ if($('data-range'))$('data-range').textContent=getCandles().length?`${getCandles().length} candles · último: ${new Date(getCandles().at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`:'Nenhum candle carregado';
+ if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';
+ renderChart();
  renderAnalysis();
 }
 function renderChart() {
  const root=$('chart'); if(!root)return;
+ const candles=getCandles();
  if(!candles.length){root.innerHTML='<div class="chart-empty">Importe candles de 5 minutos para visualizar o gráfico. Nenhuma cotação ao vivo conectada.</div>';return;}
  const data=candles.slice(-80), w=960,h=350,pad=36;
  const lo=Math.min(...data.map(c=>c.low)),hi=Math.max(...data.map(c=>c.high));
  const span=Math.max(hi-lo,10), y=v=>pad+(hi-v)/span*(h-pad*2), step=(w-pad*2)/data.length, cw=Math.max(2,step*.62);
- const grid=Array.from({length:5},(_,i)=>{let v=lo+span*i/4, py=y(v);return `<line x1="${pad}" x2="${w-pad}" y1="${py}" y2="${py}" stroke="#283441"/><text x="${w-pad+4}" y="${py+4}" fill="#8b9aa7" font-size="11">${Math.round(v)}</text>`}).join('');
+ const grid=Array.from({length:5},(_,i)=>{let v=lo+span*i/4, py=y(v);return `<line x1="${pad}" x2="${w-pad}" y1="${py}" y2="${py}" stroke="#283441"/><text x="${w-pad+4}" y="${py+4}" fill="#8b9aa7" font-size="11">${activeMode==='win'?Math.round(v):v.toFixed(5)}</text>`}).join('');
  const bars=data.map((c,i)=>{let x=pad+i*step+step/2, up=c.close>=c.open, color=up?'#29c79b':'#ee7776',top=Math.min(y(c.open),y(c.close)),height=Math.max(1,Math.abs(y(c.open)-y(c.close)));return `<g><line x1="${x}" x2="${x}" y1="${y(c.high)}" y2="${y(c.low)}" stroke="${color}" stroke-width="2"/><rect x="${x-cw/2}" y="${top}" width="${cw}" height="${height}" fill="${color}"/><title>${new Date(c.time*1000).toLocaleString('pt-BR')} | A ${num(c.open)} M ${num(c.high)} m ${num(c.low)} F ${num(c.close)}</title></g>`}).join('');
  root.innerHTML=`<svg viewBox="0 0 ${w+55} ${h}" role="img" aria-label="Gráfico de candles importados, últimos ${data.length} candles">${grid}${bars}</svg>`;
 }
 function renderAnalysis() {
  const panel=$('signalPanel'),risk=$('riskPanel'),stats=$('statsPanel');
+ const candles=getCandles();
  if(!candles.length){if(panel)panel.innerHTML='<span class="eyebrow">AGUARDANDO DADOS</span><h2>Nenhum sinal calculado</h2><p>Importe um CSV de candles de 5 minutos. A análise usa apenas candles fechados.</p>';if(risk)risk.innerHTML='<p>Cadastre a banca e importe candles para calcular o limite de risco.</p>';if(stats)stats.innerHTML='<p>O histórico será avaliado após importar os dados.</p>';return;}
  const opt=options();
  try {
  if(activeMode==='binary'){
    const s=binaryStudy(candles,opt);
-   if(panel)panel.innerHTML=`<span class="eyebrow">ESTUDO · EXPIRAÇÃO 5 MIN</span><h2>${({up:'Alta',down:'Baixa',wait:'Aguardar'})[s.status]||'Aguardar'}</h2><p>${escapeHTML(s.reason)}</p><small>Probabilidade: indisponível sem calibração independente. Registro simulado; não envia ordens.</small>`;
-   if(risk)risk.innerHTML='<p>Opções binárias têm risco de perda integral do valor aplicado. Defina um teto por operação e registre os resultados no diário.</p>';
+   const payout=readNumber('payoutInput',87)/100,asset=$('binaryAssetInput')?.value?.trim()||'Ativo não identificado';
+   if(panel)panel.innerHTML=`<span class="eyebrow">PREVISÃO CONDICIONAL · ${escapeHTML(asset)}</span><h2>${({up:'Possível alta',down:'Possível baixa',wait:'Aguardar'})[s.status]||'Aguardar'}</h2><p>${escapeHTML(s.reason)}</p><div class="signal-values"><span>Entrada a partir de <strong>${s.entryTime?new Date(s.entryTime*1000).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—'}</strong></span><span>Vencimento <strong>${s.expiryTime?new Date(s.expiryTime*1000).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo'}):'—'}</strong></span></div><small>Hipótese para o próximo candle de 5 minutos. Sem feed ao vivo, um CSV antigo não gera sinal de entrada atual. Probabilidade individual indisponível.</small>`;
+   if(risk)risk.innerHTML=`<div class="metric"><span>Valor máximo por entrada (${num(opt.riskPct)}%)</span><strong>${brl(opt.bankroll*opt.riskPct/100)}</strong></div><div class="metric"><span>Payout informado</span><strong>${num(payout*100)}%</strong></div><div class="metric"><span>Acerto mínimo para equilíbrio</span><strong>${payout>0&&payout<=1?num(100/(1+payout))+'%':'Payout inválido'}</strong></div><small>Em uma perda, o valor aplicado pode ser perdido integralmente. Confira o payout e o ativo na plataforma.</small>`;
  } else {
   const s=analyze(candles,opt);currentAnalysis=s;
   const label={buy:'Possível compra',sell:'Possível venda',wait:'Aguardar'}[s.status]||'Aguardar';
   if(panel)panel.innerHTML=`<span class="eyebrow">${opt.strategy==='filtered'?'FILTROS ADX + RSI + CANDLE':'REGRA ORIGINAL'} · WIN</span><h2>${label}</h2><p>${escapeHTML(s.reason)}</p><div class="signal-values"><span>Entrada <strong>${num(s.entry)}</strong></span><span>Stop <strong>${num(s.stop)}</strong></span><span>Alvo <strong>${num(s.target)}</strong></span></div><small>Taxa estimada: indisponível sem validação independente. Não é sinal ao vivo.</small>`;
   if(risk)risk.innerHTML=`<div class="metric"><span>Risco máximo por operação</span><strong>${brl(opt.bankroll*opt.riskPct/100)}</strong></div><div class="metric"><span>Contratos pelo stop e margem</span><strong>${num(s.contracts??0)}</strong></div><div class="metric"><span>Perda estimada no stop</span><strong>${brl(s.riskBRL??0)}</strong></div><small>WIN: R$ 0,20/ponto por contrato. Considere custos, slippage e execução real. Se o mínimo de 1 contrato exceder o limite, aguarde.</small>`;
  }
- const comparison=compareStrategies(candles,opt);
- if(stats)stats.innerHTML=comparison.ready?`<div class="metric"><span>Trecho reservado</span><strong>30% finais</strong></div><div class="metric"><span>Regra original · sinais</span><strong>${num(comparison.baseline.trades)}</strong></div><div class="metric"><span>Regra original · líquido</span><strong>${brl(comparison.baseline.netBRL)}</strong></div><div class="metric"><span>Regra filtrada · sinais</span><strong>${num(comparison.filtered.trades)}</strong></div><div class="metric"><span>Regra filtrada · líquido</span><strong>${brl(comparison.filtered.netBRL)}</strong></div><small>Acertos original: ${comparison.baseline.winRate==null?'amostra insuficiente':num(comparison.baseline.winRate*100)+'%'} · filtrada: ${comparison.filtered.winRate==null?'amostra insuficiente':num(comparison.filtered.winRate*100)+'%'}. Entrada na abertura seguinte, custos e derrapagem. ${escapeHTML(comparison.reason)}</small>`:`<p>${escapeHTML(comparison.reason)}</p>`;
+ if(activeMode==='binary'){
+   if(stats){try{const bt=binaryBacktest(candles,{bankroll:opt.bankroll,riskPct:opt.riskPct,payout:readNumber('payoutInput')/100});stats.innerHTML=`<div class="metric"><span>Entradas históricas</span><strong>${num(bt.trades)}</strong></div><div class="metric"><span>Acertos / erros</span><strong>${num(bt.wins)} / ${num(bt.losses)}</strong></div><div class="metric"><span>Banca simulada</span><strong>${brl(bt.finalBRL)}</strong></div><small>Acerto histórico: ${bt.winRate==null?'amostra insuficiente':num(bt.winRate*100)+'%'}. Empate conta como perda. Resultado passado não é probabilidade do próximo sinal.</small>`;}catch(e){stats.textContent=e.message;}}
+ }else{
+   const comparison=compareStrategies(candles,opt);
+   if(stats)stats.innerHTML=comparison.ready?`<div class="metric"><span>Trecho reservado</span><strong>30% finais</strong></div><div class="metric"><span>Regra original · sinais</span><strong>${num(comparison.baseline.trades)}</strong></div><div class="metric"><span>Regra original · líquido</span><strong>${brl(comparison.baseline.netBRL)}</strong></div><div class="metric"><span>Regra filtrada · sinais</span><strong>${num(comparison.filtered.trades)}</strong></div><div class="metric"><span>Regra filtrada · líquido</span><strong>${brl(comparison.filtered.netBRL)}</strong></div><small>Acertos original: ${comparison.baseline.winRate==null?'amostra insuficiente':num(comparison.baseline.winRate*100)+'%'} · filtrada: ${comparison.filtered.winRate==null?'amostra insuficiente':num(comparison.filtered.winRate*100)+'%'}. Entrada na abertura seguinte, custos e derrapagem. ${escapeHTML(comparison.reason)}</small>`:`<p>${escapeHTML(comparison.reason)}</p>`;
+ }
  }catch(e){notice('Falha na análise: '+e.message,true);}
 }
 function renderJournal(){const root=$('journalList');if(!root)return;root.innerHTML=journal.length?journal.slice().reverse().map(j=>`<div class="journal-row"><span>${escapeHTML(j.date)} · ${escapeHTML(j.type)}</span><strong class="${j.amount>=0?'positive':'negative'}">${brl(j.amount)}</strong><small>${escapeHTML(j.note)}</small></div>`).join(''):'<p>Nenhuma operação registrada.</p>';}
 function init(){
  for(const [id,value] of Object.entries(stored.settings||{})) if($(id))$(id).value=value;
- for(const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput']) $(id)?.addEventListener('input',()=>{save();renderAnalysis();});
- $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const parsed=parseCSV(await file.text());if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');candles=parsed;const last=new Date(parsed.at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});const source=$('sourceLabel');if(source)source.textContent=`CSV: ${file.name} · ${parsed.length} candles`;if($('data-range'))$('data-range').textContent=`${parsed.length} candles · último: ${last}`;if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';notice(`Arquivo importado: ${parsed.length} candles. Dados locais, sem conexão ao vivo.`);renderChart();renderAnalysis();}catch(err){candles=[];renderChart();renderAnalysis();notice('CSV inválido: '+err.message,true);}});
+ for(const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput','payoutInput']) $(id)?.addEventListener('input',()=>{save();renderAnalysis();});
+ $('binaryAssetInput')?.addEventListener('change',()=>{save();setMode('binary');});
+ $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const parsed=parseCSV(await file.text());if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');if(activeMode==='win'){feeds.win=parsed;sources.win=`CSV: ${file.name} · ${parsed.length} candles`;}else{feeds.binary[assetKey()]=parsed;sources.binary[assetKey()]=`CSV ${assetKey()}: ${file.name} · ${parsed.length} candles`;}const last=new Date(parsed.at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});if($('sourceLabel'))$('sourceLabel').textContent=getSource();if($('data-range'))$('data-range').textContent=`${parsed.length} candles · último: ${last}`;if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';notice(`Arquivo importado: ${parsed.length} candles para ${activeMode==='win'?'WIN':assetKey()}.`);renderChart();renderAnalysis();}catch(err){renderChart();renderAnalysis();notice('CSV inválido: '+err.message,true);}e.target.value='';});
  $('modeWin')?.addEventListener('click',()=>setMode('win'));
  $('modeBinary')?.addEventListener('click',()=>setMode('binary'));
  $('analyzeBtn')?.addEventListener('click',renderAnalysis);
