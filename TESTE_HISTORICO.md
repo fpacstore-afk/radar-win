@@ -15,6 +15,8 @@ node replay.mjs --win=wing27.csv --bank=500 --risk=5 --stop=100 --target=200 --f
 node replay.mjs --binary=ativo-da-plataforma.csv --bank=500 --risk=2 --payout=0.80 --strategy=filtered > binaria-resultados.json
 ```
 
-Os comandos são exemplos, não recomendações de risco nem estimativas de retorno. O script imprime cada operação e resume quantidade de sinais, acertos, erros, percentual, banca inicial e final. Para binárias, considera empate como perda, vencimento no fechamento do próximo candle de cinco minutos e reinvestimento proporcional de uma porcentagem da banca. O payout de 0,80 é **apenas exemplo**; substitua pelo real.
+Os comandos são exemplos, não recomendações de risco nem estimativas de retorno. O script imprime cada operação e resume quantidade de sinais, acertos, erros, percentual, banca inicial e final. Para binárias, considera empate como perda, vencimento no fechamento do próximo candle de cinco minutos e reinvestimento proporcional de uma porcentagem da banca. O payout do app começa em 87%, mas o exemplo do comando usa 0,80 para ilustrar que o script exige a taxa efetiva da plataforma. Substitua pelo valor real.
+
+A aba binária agora usa sua própria regra de tendência EMA 9/20, RSI, ADX e impulso de 5 minutos. Não transfira um resultado do WIN para um ativo binário.
 
 A regra WIN só considera decisões após o fechamento de um candle de 15 minutos, entrada na abertura do próximo candle, stop/alvo e janela máxima de uma hora. Exige 12 candles contínuos na mesma sessão para cada entrada. O resultado depende da qualidade do CSV, execução, custos e horário. A avaliação do arquivo inteiro é retrospectiva; não é prova de previsão ao vivo. Para o teste prospectivo, congele a estratégia e grave sinais antes dos próximos candles em pregão aberto.
