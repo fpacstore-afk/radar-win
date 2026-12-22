@@ -160,7 +160,37 @@ export function compareStrategies(candles,options={}) {
 }
 
 export function binaryStudy(candles,options={}){
-  if(!Array.isArray(candles)||candles.length<75) return {status:'wait',reason:'Importe pelo menos 75 candles de 5 minutos.',confidence:null};
-  const signal=analyze(candles,{...options,bankroll:1000000,riskPct:1,maxDailyLoss:0,dailyLoss:0,now:Date.now()/1000});
-  return {status:signal.status==='buy'?'up':signal.status==='sell'?'down':'wait',reason:signal.status==='wait'?signal.reason:'Cenário hipotético para observar o próximo candle de 5 minutos; sem promessa de resultado.',confidence:null};
+  const wait=reason=>({status:'wait',reason,confidence:null,entryTime:null,expiryTime:null});
+  if(!Array.isArray(candles)||candles.length<90)return wait('Importe pelo menos 90 candles de 5 minutos do ativo da plataforma.');
+  const last=candles.at(-1),now=Number(options.now??Date.now()/1000);
+  if(!finite(now)||now<last.time+300||now-last.time>900)return wait('Aguarde o fechamento do último candle ou atualize os dados.');
+  if(last.time%900!==600)return wait('Aguardando fechamento do próximo candle de 15 minutos para confirmar a previsão.');
+  const bars=aggregate15(candles);
+  if(bars.length<30)return wait('Histórico insuficiente para os indicadores de 15 minutos.');
+  const closes=bars.map(x=>x.close),fast=ema(closes,9),slow=ema(closes,20),strength=adx(bars),momentum=rsi(closes);
+  const recent=candles.slice(-3),body=last.close-last.open;
+  const direction=fast>slow&&body>0&&last.close>recent[0].close&&momentum>=50&&momentum<=70?'up':fast<slow&&body<0&&last.close<recent[0].close&&momentum<=50&&momentum>=30?'down':'wait';
+  if(direction==='wait'||strength<18)return wait('Tendência de 15 min e impulso de 5 min não confirmam a mesma direção; aguarde.');
+  return {status:direction,reason:`EMA 9/20, RSI ${momentum.toFixed(1)} e ADX ${strength.toFixed(1)} confirmam ${direction==='up'?'alta':'baixa'}. Hipótese para o próximo candle, sujeita a erro.`,confidence:null,entryTime:last.time+300,expiryTime:last.time+600,referencePrice:last.close};
+}
+
+export function binaryBacktest(candles,{bankroll=500,riskPct=2,payout=0.8}={}){
+  const initial=Number(bankroll),pct=Number(riskPct),pay=Number(payout);
+  if(!finite(initial)||initial<=0||!finite(pct)||pct<=0||pct>100||!finite(pay)||pay<=0||pay>1)throw Error('Confira banca, risco e payout (entre 0 e 1).');
+  const records=[];let balance=initial;
+  if(!Array.isArray(candles)||candles.length<91)return {trades:0,wins:0,losses:0,winRate:null,finalBRL:initial,records};
+  for(let i=89;i<candles.length-1;i++){
+    const next=candles[i+1];
+    if(next.time-candles[i].time!==300)continue;
+    const signal=binaryStudy(candles.slice(0,i+1),{now:candles[i].time+300});
+    if(signal.status==='wait')continue;
+    const stake=Math.round(balance*pct)/100;
+    if(stake<=0)break;
+    const won=signal.status==='up'?next.close>next.open:next.close<next.open;
+    const netBRL=Math.round((won?stake*pay:-stake)*100)/100;
+    balance=Math.round((balance+netBRL)*100)/100;
+    records.push({time:next.time,direction:signal.status,entry:next.open,expiry:next.close,stake,won,netBRL});
+  }
+  const wins=records.filter(r=>r.won).length;
+  return {trades:records.length,wins,losses:records.length-wins,winRate:records.length>=30?wins/records.length:null,finalBRL:balance,records};
 }
