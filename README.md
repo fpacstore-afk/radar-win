@@ -8,6 +8,8 @@ Execute `python3 -m http.server 8000` nesta pasta e abra `http://localhost:8000`
 
 Execute `node --test` para validar o motor. O projeto não requer instalação de pacotes para uso local.
 
+Leia também [melhorias, pesquisas e próximos testes](MELHORIAS.md). A regra filtrada (ADX, RSI, confirmação do candle e distância da VWAP) é opcional e experimental; compare com a regra original na parte final do arquivo. O backtest entra na abertura seguinte, inclui derrapagem configurável e descarta entradas sem uma hora contínua na mesma sessão. Isso não demonstra superioridade sem histórico real independente.
+
 ## Método e limites
 
 A lógica transparente cruza tendência por médias exponenciais, VWAP e volatilidade ATR, com confirmação apenas em candles de 15 minutos fechados. Um preço de entrada sugerido, stop e alvo são **cenários de estudo**, arredondados ao incremento de 5 pontos. O tamanho máximo de posição vem de `banca × percentual de risco`, dividido por `distância ao stop × R$ 0,20 + custo estimado por contrato`. Resultado de um backtest depende de custos, spread, execução e período. Nunca transforme um índice de acertos observado em “certeza” de uma próxima operação. A taxa histórica exibida pelo protótipo é descritiva do arquivo importado; não constitui validação fora da amostra. Valide cronologicamente antes de interpretar qualquer taxa como probabilidade.
