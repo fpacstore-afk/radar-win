@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCSV,sizePosition,aggregate15,analyze,backtest,binaryStudy} from './engine.js';
+import {parseCSV,sizePosition,aggregate15,analyze,backtest,binaryStudy,compareStrategies} from './engine.js';
 
 test('CSV rejects reversed and malformed candles, accepts session gaps',()=>{
   const header='time,open,high,low,close,volume\n';
@@ -24,11 +24,25 @@ test('15-minute bars exclude incomplete groups and stale data suppresses signals
   const candles=Array.from({length:77},(_,i)=>({time:base+i*300,open:100000+i*10,high:100020+i*10,low:99990+i*10,close:100010+i*10,volume:100}));
   assert.equal(aggregate15(candles).length,25);
   assert.equal(analyze(candles,{bankroll:10000,now:candles.at(-1).time+1800}).status,'wait');
-  const s=analyze(candles,{bankroll:10000,now:candles.at(-1).time,manualStopPoints:50,manualTargetPoints:100});
+  assert.equal(analyze(candles,{bankroll:10000,now:candles.at(-1).time}).status,'wait');
+  const s=analyze(candles,{bankroll:10000,now:candles.at(-1).time+300,manualStopPoints:50,manualTargetPoints:100});
   assert.equal(s.status,'buy');
   assert.equal(s.entry-s.stop,50);
   assert.equal(s.target-s.entry,100);
   assert.equal(s.confidence,null);
   assert.equal(binaryStudy(candles).confidence,null);
   assert.equal(backtest(candles).winRate,null);
+});
+
+test('backtest enters at next candle open with adverse slippage and compares reserved segment',()=>{
+  const base=1764594000-Math.floor(1764594000/900)*900;
+  const candles=Array.from({length:360},(_,i)=>{const v=100000+i*8;return {time:base+i*300,open:v,high:v+25,low:v-15,close:v+10,volume:100};});
+  const options={bankroll:10000,manualStopPoints:100,manualTargetPoints:200,slippagePoints:5};
+  const bt=backtest(candles,options);
+  assert.ok(bt.trades>0);
+  const first=bt.records[0];
+  const index=candles.findIndex(c=>c.time===first.time);
+  assert.equal(first.entry,candles[index+1].open+5);
+  assert.equal(compareStrategies(candles,options).ready,true);
+  assert.throws(()=>backtest(candles,{...options,slippagePoints:3}),/múltiplo/);
 });
