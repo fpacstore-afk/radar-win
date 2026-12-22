@@ -1,4 +1,4 @@
-import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js';
+import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js?v=20261222-2';
 
 const KEY = 'win-lab-v1';
 const $ = id => document.getElementById(id);
