@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {parseCSV,sizePosition,aggregate15,analyze,backtest,binaryStudy,compareStrategies} from './engine.js';
+import {parseCSV,sizePosition,aggregate15,analyze,backtest,binaryStudy,binaryBacktest,compareStrategies} from './engine.js';
 
 test('CSV rejects reversed and malformed candles, accepts session gaps',()=>{
   const header='time,open,high,low,close,volume\n';
@@ -45,4 +45,17 @@ test('backtest enters at next candle open with adverse slippage and compares res
   assert.equal(first.entry,candles[index+1].open+5);
   assert.equal(compareStrategies(candles,options).ready,true);
   assert.throws(()=>backtest(candles,{...options,slippagePoints:3}),/múltiplo/);
+});
+
+test('binary prediction waits for closed candles and payout simulation uses the next candle',()=>{
+  const base=1764594000;
+  const candles=Array.from({length:360},(_,i)=>{const v=1.1+i*.00008+Math.sin(i/6)*.003;return {time:base+i*300,open:v,high:v+.001,low:v-.001,close:v+(Math.sin((i+1)/6)-Math.sin(i/6))*.003+.00008,volume:100};});
+  assert.equal(binaryStudy(candles,{now:candles.at(-1).time}).status,'wait');
+  const bt=binaryBacktest(candles,{bankroll:500,riskPct:2,payout:.8});
+  assert.ok(bt.trades>0);
+  const first=bt.records[0],index=candles.findIndex(c=>c.time===first.time);
+  assert.equal(first.entry,candles[index].open);
+  assert.equal(first.expiry,candles[index].close);
+  assert.equal(first.netBRL,first.won?8:-10);
+  assert.throws(()=>binaryBacktest(candles,{payout:1.2}),/payout/);
 });
