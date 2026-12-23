@@ -1,0 +1,35 @@
+# Radar WIN — estado verificável
+
+Atualizado em 23/12/2026. Este documento distingue software publicado, simulação e dados de mercado.
+
+## Funciona hoje
+
+- Interface estática no GitHub Pages; importação de candles CSV de 5 minutos; cálculo condicional de compra/venda/aguardar para WIN; stop, alvo, limite de banca e comparação retrospectiva.
+- Modo binário separado por par cambial, com payout informado pelo usuário, simulação do candle seguinte e bloqueio de sinais quando o arquivo está desatualizado.
+- Diário local e exportação manual. O armazenamento do navegador pode ser apagado; exporte backups.
+
+## Ainda não funciona
+
+- Não há feed autorizado ao vivo do WIN ou dos pares conectado ao site, nem ordens automáticas, nem conexão com Inter/Profit. GitHub Pages sozinho não acessa o Profit aberto no computador.
+- Nenhuma taxa de acerto em mercado real foi medida. Um número como 70% ou 99% para o próximo sinal seria inventado sem validação prospectiva suficiente.
+- Os dados do gráfico do TradingView não podem ser extraídos do widget para alimentar o motor; cotações B3 grátis têm atraso de 15 minutos.
+
+## Rota de validação mais curta
+
+1. Confirmar o contrato e a fonte no Profit, em conta **Sim**. Exportar uma única série OHLCV de 5 minutos do WING27, com horários e período explícitos, para validar motor e backtest. Isso serve ao teste histórico, não é uma conexão ao vivo.
+2. Comparar sinais do motor e do Profit candle a candle, com entrada após fechamento de 15 minutos, custos, derrapagem e stop na mesma barra tratados de forma conservadora. Separar trecho histórico de avaliação e registrar amostra.
+3. Rodar replay e depois teste prospectivo em simulador. Registrar todos os sinais, inclusive os de aguardar, antes de saber o desfecho. Publicar número de entradas, acertos, erros, resultado líquido, máxima perda e datas. Não inferir desempenho futuro da amostra.
+4. Para WIN ao vivo, avaliar a licença comercial ProfitDLL (Windows 64 bits) ou exportação RTD/DDE no desktop com ponte local; confirmar autorização de uso e custo com a Nelogica. Para FX binário, usar dados do mesmo provedor que define o vencimento e payout.
+5. Confirmar contratação e acesso ao Profit pelo próprio Inter. Somente o titular confirma termos, credenciais, Pix, margem e qualquer ordem financeira.
+
+## Critério para dizer “pronto para teste”
+
+- Testes automatizados do motor passam; botões e importação foram testados em navegador; publicação foi observada no endereço final.
+- Arquivo real e identificado do WIN foi importado e gerou relatório reproduzível; fonte, horário e contrato estão documentados.
+- Uma operação simulada percorreu sinal, tamanho de posição, entrada, stop/alvo e registro de resultado sem usar conta real.
+
+## Referências oficiais
+
+- Nelogica ProfitDLL: https://ajuda.nelogica.com.br/hc/pt-br/articles/11166353435035-Introdu%C3%A7%C3%A3o-ao-Produto-DLL-Real-Time
+- Inter Profit: https://ajuda.inter.co/investimentos/como-instalar-a-profit
+- TradingView widgets e dados: https://www.tradingview.com/widget-docs/faq/data/
