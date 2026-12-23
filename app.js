@@ -1,4 +1,4 @@
-import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js?v=20261222-2';
+import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js?v=20261223-1';
 
 const KEY = 'win-lab-v1';
 const $ = id => document.getElementById(id);
@@ -22,6 +22,7 @@ function save() {
   localStorage.setItem(KEY, JSON.stringify({settings,journal}));
 }
 function notice(message, error=false) { const node=$('statusLabel'); if(node){node.textContent=message;node.dataset.error=error?'true':'false';} }
+function freshness(candles){if(!candles.length)return 'Sem dados';const age=Date.now()/1000-candles.at(-1).time;return age<0?'Horário futuro — verifique o fuso':age>900?'Dados atrasados — apenas estudo histórico':'Arquivo recente — sem atualização automática';}
 function options() {return {bankroll:readNumber('accountInput'),riskPct:readNumber('riskInput',1),dailyLoss:readNumber('dailyLossInput'),maxDailyLoss:readNumber('maxDailyLossInput'),feePerContract:readNumber('feeInput'),marginPerContract:readNumber('marginInput',155),manualStopPoints:readNumber('stopInput'),manualTargetPoints:readNumber('targetInput'),strategy:$('strategyInput')?.value||'filtered',slippagePoints:readNumber('slippageInput',5)};}
 function setMode(mode) {
  activeMode=mode;
@@ -33,7 +34,7 @@ function setMode(mode) {
  if($('chart-title'))$('chart-title').textContent=mode==='win'?'WIN · Candles de 5 minutos':`${$('binaryAssetInput')?.value||'Ativo binário'} · Candles de 5 minutos`;
  if($('sourceLabel'))$('sourceLabel').textContent=getSource()||'● Aguardando dados';
  if($('data-range'))$('data-range').textContent=getCandles().length?`${getCandles().length} candles · último: ${new Date(getCandles().at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`:'Nenhum candle carregado';
- if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';
+ if($('last-update'))$('last-update').textContent=freshness(getCandles());
  renderChart();
  renderAnalysis();
 }
@@ -43,7 +44,7 @@ function renderChart() {
  if(!candles.length){root.innerHTML='<div class="chart-empty">Importe candles de 5 minutos para visualizar o gráfico. Nenhuma cotação ao vivo conectada.</div>';return;}
  const data=candles.slice(-80), w=960,h=350,pad=36;
  const lo=Math.min(...data.map(c=>c.low)),hi=Math.max(...data.map(c=>c.high));
- const span=Math.max(hi-lo,10), y=v=>pad+(hi-v)/span*(h-pad*2), step=(w-pad*2)/data.length, cw=Math.max(2,step*.62);
+ const span=Math.max(hi-lo,activeMode==='win'?5:0.00001), y=v=>pad+(hi-v)/span*(h-pad*2), step=(w-pad*2)/data.length, cw=Math.max(2,step*.62);
  const grid=Array.from({length:5},(_,i)=>{let v=lo+span*i/4, py=y(v);return `<line x1="${pad}" x2="${w-pad}" y1="${py}" y2="${py}" stroke="#283441"/><text x="${w-pad+4}" y="${py+4}" fill="#8b9aa7" font-size="11">${activeMode==='win'?Math.round(v):v.toFixed(5)}</text>`}).join('');
  const bars=data.map((c,i)=>{let x=pad+i*step+step/2, up=c.close>=c.open, color=up?'#29c79b':'#ee7776',top=Math.min(y(c.open),y(c.close)),height=Math.max(1,Math.abs(y(c.open)-y(c.close)));return `<g><line x1="${x}" x2="${x}" y1="${y(c.high)}" y2="${y(c.low)}" stroke="${color}" stroke-width="2"/><rect x="${x-cw/2}" y="${top}" width="${cw}" height="${height}" fill="${color}"/><title>${new Date(c.time*1000).toLocaleString('pt-BR')} | A ${num(c.open)} M ${num(c.high)} m ${num(c.low)} F ${num(c.close)}</title></g>`}).join('');
  root.innerHTML=`<svg viewBox="0 0 ${w+55} ${h}" role="img" aria-label="Gráfico de candles importados, últimos ${data.length} candles">${grid}${bars}</svg>`;
@@ -78,7 +79,7 @@ function init(){
  for(const [id,value] of Object.entries(stored.settings||{})) if($(id))$(id).value=value;
  for(const id of ['accountInput','riskInput','stopInput','targetInput','feeInput','marginInput','dailyLossInput','maxDailyLossInput','strategyInput','slippageInput','payoutInput']) $(id)?.addEventListener('input',()=>{save();renderAnalysis();});
  $('binaryAssetInput')?.addEventListener('change',()=>{save();setMode('binary');});
- $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const parsed=parseCSV(await file.text());if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');if(activeMode==='win'){feeds.win=parsed;sources.win=`CSV: ${file.name} · ${parsed.length} candles`;}else{feeds.binary[assetKey()]=parsed;sources.binary[assetKey()]=`CSV ${assetKey()}: ${file.name} · ${parsed.length} candles`;}const last=new Date(parsed.at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'});if($('sourceLabel'))$('sourceLabel').textContent=getSource();if($('data-range'))$('data-range').textContent=`${parsed.length} candles · último: ${last}`;if($('last-update'))$('last-update').textContent='Fonte: arquivo local · sem atualização automática';notice(`Arquivo importado: ${parsed.length} candles para ${activeMode==='win'?'WIN':assetKey()}.`);renderChart();renderAnalysis();}catch(err){renderChart();renderAnalysis();notice('CSV inválido: '+err.message,true);}e.target.value='';});
+ $('csvInput')?.addEventListener('change',async e=>{let file=e.target.files?.[0];if(!file)return;try {const asset=$('importAssetInput')?.value.trim().toUpperCase()||'',origin=$('importSourceInput')?.value.trim()||'';if(!origin)throw Error('Informe a origem do CSV antes de importar.');if(activeMode==='win'&&!/^WIN[FGHJKMNQUVXZ]\d{2}$/.test(asset))throw Error('Informe o código WIN e vencimento, por exemplo WINZ26.');if(activeMode==='binary'&&asset!==assetKey().toUpperCase())throw Error(`O ativo declarado deve ser ${assetKey()}.`);if(file.size>8_000_000)throw Error('Arquivo maior que 8 MB. Divida o histórico em partes.');const parsed=parseCSV(await file.text(),activeMode==='win'?{market:'WIN'}:{});if(parsed.length<20)throw Error('São necessários pelo menos 20 candles completos.');const source=`${asset} · ${origin} · CSV ${file.name}`;if(activeMode==='win'){feeds.win=parsed;sources.win=source;}else{feeds.binary[assetKey()]=parsed;sources.binary[assetKey()]=source;}setMode(activeMode);notice(`Importados ${parsed.length} candles de ${asset}. ${freshness(parsed)}. Nenhum feed ao vivo conectado.`); }catch(err){notice('Importação recusada: '+err.message,true);}e.target.value='';});
  $('modeWin')?.addEventListener('click',()=>setMode('win'));
  $('modeBinary')?.addEventListener('click',()=>setMode('binary'));
  $('analyzeBtn')?.addEventListener('click',renderAnalysis);
