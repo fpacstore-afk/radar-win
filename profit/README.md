@@ -1,0 +1,13 @@
+# Protótipo NTSL para backtest no Profit
+
+Copie `RadarWIN_Backtest_15m.ntsl` no Editor de Estratégias do Profit como **estratégia de execução**. Abra o gráfico **WING27, 15 minutos**, confira vencimento e ajuste os parâmetros; use **Compilar** e a aba **Backtest**. Não habilite automação nem conta real. Este código não foi compilado no Profit nesta execução; erros de versão ou disponibilidade de função devem ser conferidos no painel Compilação. O gráfico precisa fornecer volume e histórico. A banca é um parâmetro manual, não é lida da corretora.
+
+Diferenças em relação a `engine.js`: o motor JS agrega candles de 5 minutos em grupos completos de 15, usa ATR para stop padrão, valida dados recentes e calcula custo e derrapagem no replay. Este protótipo usa o gráfico nativo de 15 minutos, stop e alvo fixos, EMA nativa (inicialização pode diferir), VWAP acumulada com volume nativo do gráfico e não aplica custos, derrapagem, ATR, limite diário nem bloqueio por dados antigos. A simulação de ordens e fills é do Profit, com regras configuradas nele. Não compare as taxas de acerto como se fossem a mesma estratégia. O filtro de banca usa R$0,20/ponto e margem manual, **não consulta saldo ou margem reais**. `MaxContratos` começa em 1. Teste em conta de demonstração e confira manualmente as ordens e os resultados.
+
+Com banca de R$500, risco de 1% e stop de 100 pontos, o teto de perda é R$5 enquanto um contrato arrisca R$20 antes de custos. O script corretamente produz **zero entradas**. Aumentar artificialmente a banca ou o risco para gerar negócios muda a hipótese e não demonstra que R$500 seriam suficientes; reporte separadamente sinais observados e operações permitidas pela gestão.
+
+Referência: [Manual NTSL oficial da Nelogica](https://ajuda.nelogica.com.br/hc/pt-br/articles/360046443212-Documenta%C3%A7%C3%A3o-NTSL-Compilado-de-fun%C3%A7%C3%B5es-e-instru%C3%A7%C3%B5es-de-usabilidade).
+
+## Riscos obrigatórios na conferência
+
+A entrada encerra às 16h e `ClosePosition` é solicitada a partir das 17h. O fechamento depende de haver candle e liquidez depois do horário; **não é garantia de zeragem antes do encerramento da sessão**. Confirme no relatório de operações que nenhuma posição passou de um dia para outro. O motor pode processar o sinal de entrada antes da nova posição constar em `HasPosition`; nessa primeira barra não há stop/alvo armado pelo ramo seguinte. Os stops usados são stop-limit com limite igual ao gatilho e podem não executar em gap ou mercado rápido. Não use esta versão em automação real. A Nelogica documenta que `ClosePosition` cancela ordens pendentes antes de solicitar o encerramento e que ordens stop têm preço limite opcional; confira no manual e no Profit o resultado efetivo.
