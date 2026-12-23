@@ -1,4 +1,4 @@
-import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js?v=20261223-1';
+import { parseCSV, analyze, binaryStudy, binaryBacktest, compareStrategies } from './engine.js?v=20261223-2';
 
 const KEY = 'win-lab-v1';
 const $ = id => document.getElementById(id);
@@ -35,6 +35,7 @@ function setMode(mode) {
  if($('sourceLabel'))$('sourceLabel').textContent=getSource()||'● Aguardando dados';
  if($('data-range'))$('data-range').textContent=getCandles().length?`${getCandles().length} candles · último: ${new Date(getCandles().at(-1).time*1000).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`:'Nenhum candle carregado';
  if($('last-update'))$('last-update').textContent=freshness(getCandles());
+ notice(getCandles().length?`${getCandles().length} candles carregados. ${freshness(getCandles())}.`:`Nenhum arquivo carregado para ${mode==='win'?'WIN':assetKey()}.`);
  renderChart();
  renderAnalysis();
 }

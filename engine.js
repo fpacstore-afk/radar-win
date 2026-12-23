@@ -83,6 +83,7 @@ export function analyze(candles,options={}) {
   if(!Array.isArray(candles)||candles.length<75) return wait('Aguardando pelo menos 75 candles válidos de 5 minutos.');
   const now=Number(options.now??Date.now()/1000),last=candles.at(-1);
   if(!finite(now)||now-last.time>900||now<last.time+300) return wait('Último candle ainda aberto, dados desatualizados ou relógio incompatível. Aguarde fechamento ou atualize a fonte.');
+  if(last.time%900!==600) return wait('Aguardando fechamento do próximo candle de 15 minutos para confirmar o cenário WIN.');
   const bars=aggregate15(candles);
   if(bars.length<(options.strategy==='filtered'?30:20)) return wait('Aguardando candles completos de 15 minutos.');
   const closes=bars.map(c=>c.close),fast=ema(closes,9),slow=ema(closes,20),volatility=atr(bars);

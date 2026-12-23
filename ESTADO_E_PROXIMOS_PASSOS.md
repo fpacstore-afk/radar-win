@@ -1,6 +1,6 @@
 # Radar WIN — estado verificável
 
-Atualizado em 23/12/2026. Este documento distingue software publicado, simulação e dados de mercado.
+Atualizado em 23/12/2026. Revisão de continuação: compilação no Profit pendente; detalhes dos testes em `profit/VALIDACAO.md`. Este documento distingue software publicado, simulação e dados de mercado.
 
 ## Funciona hoje
 
@@ -11,7 +11,7 @@ Atualizado em 23/12/2026. Este documento distingue software publicado, simulaç�
 ## Ainda não funciona
 
 - Não há feed autorizado ao vivo do WIN ou dos pares conectado ao site, nem ordens automáticas, nem conexão com Inter/Profit. GitHub Pages sozinho não acessa o Profit aberto no computador.
-- Há um protótipo separado em `profit/RadarWIN_Backtest_15m.ntsl` que usa dados internos do Profit sem exportação. Ele usa regras simplificadas, ainda não foi compilado na instalação do usuário e **não** mede a assertividade do motor JavaScript atual.
+- Há um protótipo separado em `profit/RadarWIN_Backtest_15m.ntsl` que usa dados internos do Profit sem exportação. A revisão candidata aproxima EMA, ATR e dimensionamento da regra original; ainda não foi compilada na instalação do usuário e **não** mede a assertividade do motor JavaScript atual. A VWAP nativa de 15 min, os horários e os fills continuam diferentes. O usuário fará a compilação no Windows e informará o painel de erros; veja `profit/README.md`.
 - Nenhuma taxa de acerto em mercado real foi medida. Um número como 70% ou 99% para o próximo sinal seria inventado sem validação prospectiva suficiente.
 - Os dados do gráfico do TradingView não podem ser extraídos do widget para alimentar o motor; cotações B3 grátis têm atraso de 15 minutos.
 

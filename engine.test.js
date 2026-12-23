@@ -25,13 +25,25 @@ test('15-minute bars exclude incomplete groups and stale data suppresses signals
   assert.equal(aggregate15(candles).length,25);
   assert.equal(analyze(candles,{bankroll:10000,now:candles.at(-1).time+1800}).status,'wait');
   assert.equal(analyze(candles,{bankroll:10000,now:candles.at(-1).time}).status,'wait');
-  const s=analyze(candles,{bankroll:10000,now:candles.at(-1).time+300,manualStopPoints:50,manualTargetPoints:100});
+  const closed=candles.slice(0,75);
+  const s=analyze(closed,{bankroll:10000,now:closed.at(-1).time+300,manualStopPoints:50,manualTargetPoints:100});
   assert.equal(s.status,'buy');
   assert.equal(s.entry-s.stop,50);
   assert.equal(s.target-s.entry,100);
   assert.equal(s.confidence,null);
   assert.equal(binaryStudy(candles).confidence,null);
   assert.equal(backtest(candles).winRate,null);
+});
+
+test('WIN waits between 15-minute closes, even when the last 5-minute candle is closed',()=>{
+  const base=1800000000-Math.floor(1800000000/900)*900;
+  const candles=Array.from({length:78},(_,i)=>({time:base+i*300,open:100000+i*10,high:100020+i*10,low:99990+i*10,close:100010+i*10,volume:100}));
+  for(const count of [75,76,77,78]){
+    const history=candles.slice(0,count);
+    const signal=analyze(history,{bankroll:10000,now:history.at(-1).time+300});
+    assert.equal(signal.status,count%3===0?'buy':'wait');
+    if(count%3!==0)assert.match(signal.reason,/fechamento.*15 minutos/);
+  }
 });
 
 test('backtest enters at next candle open with adverse slippage and compares reserved segment',()=>{

@@ -4,7 +4,7 @@ Aplicativo educativo local para estudar candles do mini índice WIN em 5 minutos
 
 ## Iniciar
 
-Execute `python3 -m http.server 8000` nesta pasta e abra `http://localhost:8000` em um navegador moderno. Módulos JavaScript podem não funcionar ao abrir o arquivo diretamente. Importe um CSV de candles OHLCV reais do WIN, com colunas `time,open,high,low,close,volume` em ordem cronológica e horários explícitos. Consulte o estado de origem e horário do último candle antes de usar qualquer análise. Sem histórico suficiente ou com dados desatualizados, a análise deve indicar **aguardar**. Os dados da banca e diário ficam apenas no armazenamento deste navegador; exporte cópias regularmente. Não registre senhas nem tokens neste app.
+Execute `python3 -m http.server 3000` nesta pasta e abra `http://localhost:3000` em um navegador moderno. Módulos JavaScript podem não funcionar ao abrir o arquivo diretamente. Importe um CSV de candles OHLCV reais do WIN, com colunas `time,open,high,low,close,volume` em ordem cronológica e horários explícitos. Consulte o estado de origem e horário do último candle antes de usar qualquer análise. Sem histórico suficiente ou com dados desatualizados, a análise deve indicar **aguardar**. Os dados da banca e diário ficam apenas no armazenamento deste navegador; exporte cópias regularmente. Não registre senhas nem tokens neste app.
 
 Execute `node --test` para validar o motor. O projeto não requer instalação de pacotes para uso local.
 
