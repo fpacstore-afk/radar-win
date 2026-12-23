@@ -1,0 +1,72 @@
+// RADAR WIN - somente Editor de Estrategias > Backtest.
+// Aplicar em grafico WING27 de 15 minutos. Nao ativar Automacao.
+input
+  Banca(1000.0);
+  RiscoPct(1.0);
+  MargemContrato(155.0);
+  StopPontos(100.0);
+  AlvoPontos(150.0);
+  MaxContratos(1);
+  Inicio(915);
+  FimEntradas(1600);
+  SaidaHorario(1700);
+var
+  Rapida, Lenta, VwapSessao, SomaPV, SomaV, PrecoTipico : Float;
+  RiscoContrato, LimiteRisco, DistStop, DistAlvo : Float;
+  Quantidade, LimiteMargem, LimiteStop : Integer;
+begin
+  Rapida := MediaExp(9, Close);
+  Lenta := MediaExp(20, Close);
+  if Date <> Date[1] then
+  begin
+    SomaPV := 0;
+    SomaV := 0;
+  end;
+  PrecoTipico := (High + Low + Close) / 3;
+  SomaPV := SomaPV + PrecoTipico * Volume;
+  SomaV := SomaV + Volume;
+  if SomaV > 0 then
+    VwapSessao := SomaPV / SomaV;
+  DistStop := Round(StopPontos / 5) * 5;
+  DistAlvo := Round(AlvoPontos / 5) * 5;
+  Quantidade := 0;
+  if (Banca > 0) and (RiscoPct > 0) and (RiscoPct <= 100) and
+     (MargemContrato > 0) and (DistStop >= 5) and (DistAlvo >= 5) then
+  begin
+    RiscoContrato := DistStop * 0.20;
+    LimiteRisco := Banca * RiscoPct / 100;
+    LimiteStop := Trunc(LimiteRisco / RiscoContrato);
+    LimiteMargem := Trunc(Banca / MargemContrato);
+    Quantidade := LimiteStop;
+    if Quantidade > LimiteMargem then Quantidade := LimiteMargem;
+    if Quantidade > MaxContratos then Quantidade := MaxContratos;
+  end;
+  if (Time >= SaidaHorario) then
+  begin
+    if HasPosition then ClosePosition;
+  end
+  else if not HasPosition then
+  begin
+    if (Quantidade > 0) and (SomaV > 0) and (Time >= Inicio) and
+       (Time <= FimEntradas) and (Abs(Rapida - Lenta) >= 5) then
+    begin
+      if (Rapida > Lenta) and (Close > VwapSessao) then
+        BuyAtMarket(Quantidade)
+      else if (Rapida < Lenta) and (Close < VwapSessao) then
+        SellShortAtMarket(Quantidade);
+    end;
+  end
+  else
+  begin
+    if IsBought then
+    begin
+      SellToCoverStop(BuyPrice - DistStop, BuyPrice - DistStop);
+      SellToCoverLimit(BuyPrice + DistAlvo);
+    end
+    else if IsSold then
+    begin
+      BuyToCoverStop(SellPrice + DistStop, SellPrice + DistStop);
+      BuyToCoverLimit(SellPrice - DistAlvo);
+    end;
+  end;
+end;
