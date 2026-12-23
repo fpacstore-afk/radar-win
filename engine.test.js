@@ -59,3 +59,21 @@ test('binary prediction waits for closed candles and payout simulation uses the 
   assert.equal(first.netBRL,first.won?8:-10);
   assert.throws(()=>binaryBacktest(candles,{payout:1.2}),/payout/);
 });
+
+test('reserved backtest window never consumes candles beyond its end',()=>{
+  const base=1764594000-Math.floor(1764594000/900)*900;
+  const candles=Array.from({length:360},(_,i)=>{const v=100000+i*8;return {time:base+i*300,open:v,high:v+25,low:v-15,close:v+10,volume:100};});
+  const options={bankroll:10000,manualStopPoints:100,manualTargetPoints:200,slippagePoints:5};
+  assert.equal(backtest(candles,{...options,fromIndex:300,toIndex:310}).trades,0);
+  const truncated=backtest(candles.slice(0,340),options);
+  const bounded=backtest(candles,{...options,toIndex:340});
+  assert.deepEqual(bounded.records,truncated.records);
+  assert.throws(()=>backtest(candles,{...options,fromIndex:350,toIndex:300}),/Intervalo/);
+});
+
+test('WIN CSV enforces exchange tick while other underlying prices remain valid',()=>{
+  const csv='time,open,high,low,close,volume\n1800000000,100000,100005,99995,100005,100\n1800000300,100005,100010,100000,100005,100';
+  assert.equal(parseCSV(csv,{market:'WIN'}).length,2);
+  assert.throws(()=>parseCSV(csv.replace('100010','100011'),{market:'WIN'}),/tick/);
+  assert.equal(parseCSV(csv.replaceAll('100000','1.10000').replaceAll('100005','1.10005').replaceAll('100010','1.10010').replaceAll('99995','1.09995')).length,2);
+});
