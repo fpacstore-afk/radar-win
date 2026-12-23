@@ -16,6 +16,7 @@ Com banca de R$500, risco de 1% e stop de 100 pontos, o teto é R$5 enquanto um 
 
 - EMA 9/20 com semente no primeiro fechamento carregado, igual à fórmula do JS; mínimo de 25 barras de 15 min (75 candles de 5 min completos).
 - ATR14 por média **simples** de true ranges e bloqueio de ATR abaixo de 10. `StopPontos=0` usa 0,65 × ATR, mínimo de 20 pontos; `AlvoPontos=0` usa 1,5 × stop. Padrões manuais de 100/200 pontos iguais aos da interface.
+- Arredondamento de distâncias não negativas por `Floor(x + 0.5)`, compatível com `Math.round` do JS inclusive no meio tick; não depende do desempate de `Round` da plataforma.
 - VWAP acumulada usando a barra anterior para evitar somar novamente em reavaliações. `QuantityVol(False, False)` substitui `Volume`, que representa volume **financeiro** no Profit; o CSV precisa conter volume em quantidade correspondente.
 - Custo por contrato e saldo de limite diário entram no dimensionamento, com `Floor` para quantidade inteira. `Banca`, `PerdaHoje` e `LimiteDiario` são **manuais**; não consultam nem acompanham saldo ou perdas da conta.
 - Distâncias de stop/alvo são escolhidas quando a entrada é solicitada; saídas especificam a quantidade da posição. O ramo de proteção foi separado do ramo de entrada, para ser avaliado quando o Profit já reconhecer a posição.

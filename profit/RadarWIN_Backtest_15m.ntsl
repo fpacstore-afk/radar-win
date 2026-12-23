@@ -63,11 +63,12 @@ begin
   VwapSessao := 0;
   if SomaV > 0 then VwapSessao := SomaPV / SomaV;
 
-  DistStop := Max(20, Round(AtrSimples * 0.65 / 5) * 5);
-  if StopPontos > 0 then DistStop := Max(5, Round(StopPontos / 5) * 5);
-  DistAlvo := Round(DistStop * 1.5 / 5) * 5;
-  if AlvoPontos > 0 then DistAlvo := Max(5, Round(AlvoPontos / 5) * 5);
-  OffsetArredondado := Max(0, Round(OffsetStop / 5) * 5);
+  // Floor(x + 0.5) reproduz Math.round do JS para distancias nao negativas.
+  DistStop := Max(20, Floor(AtrSimples * 0.65 / 5 + 0.5) * 5);
+  if StopPontos > 0 then DistStop := Max(5, Floor(StopPontos / 5 + 0.5) * 5);
+  DistAlvo := Floor(DistStop * 1.5 / 5 + 0.5) * 5;
+  if AlvoPontos > 0 then DistAlvo := Max(5, Floor(AlvoPontos / 5 + 0.5) * 5);
+  OffsetArredondado := Max(0, Floor(OffsetStop / 5 + 0.5) * 5);
   Quantidade := 0;
   if (Banca > 0) and (RiscoPct > 0) and (RiscoPct <= 100) and
      (MargemContrato > 0) and (CustoContrato >= 0) and
