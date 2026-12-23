@@ -11,6 +11,7 @@ Atualizado em 23/12/2026. Este documento distingue software publicado, simulaç�
 ## Ainda não funciona
 
 - Não há feed autorizado ao vivo do WIN ou dos pares conectado ao site, nem ordens automáticas, nem conexão com Inter/Profit. GitHub Pages sozinho não acessa o Profit aberto no computador.
+- Há um protótipo separado em `profit/RadarWIN_Backtest_15m.ntsl` que usa dados internos do Profit sem exportação. Ele usa regras simplificadas, ainda não foi compilado na instalação do usuário e **não** mede a assertividade do motor JavaScript atual.
 - Nenhuma taxa de acerto em mercado real foi medida. Um número como 70% ou 99% para o próximo sinal seria inventado sem validação prospectiva suficiente.
 - Os dados do gráfico do TradingView não podem ser extraídos do widget para alimentar o motor; cotações B3 grátis têm atraso de 15 minutos.
 
