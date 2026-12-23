@@ -5,3 +5,4 @@
 .field-grid select { width:100%; min-width:0; border:1px solid #2b3a4c; border-radius:8px; background:#1b2a3c; color:#f3f3f3; padding:12px; font:inherit; }
 
 [hidden] { display:none !important; }
+ .import-meta{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:0 0 15px;padding:13px 16px;border:1px solid #29374c;border-radius:10px;background:#111d2d}.import-meta label{display:grid;gap:6px;min-width:175px;flex:1;color:#afbdcb;font-size:11px}.import-meta input{width:100%;height:36px;padding:7px 10px;color:#eef3f9;background:#19283a;border:1px solid #394a60;border-radius:7px}.import-meta>span{width:100%;color:#91a4b7;font-size:10px;line-height:1.5}.sidebar nav a{min-height:40px}.chart svg{display:block;width:100%;height:auto;min-height:280px}#last-update{font-weight:700}
