@@ -1,72 +1,129 @@
-// RADAR WIN - somente Editor de Estrategias > Backtest.
-// Aplicar em grafico WING27 de 15 minutos. Nao ativar Automacao.
+// RADAR WIN - somente Editor de Estrategias > Backtest, conta Sim.
+// Grafico WIN do vencimento confirmado, 15 minutos, execucao no fechamento.
+// CANDIDATO NAO COMPILADO. Nao ativar Automacao. Leia profit/README.md.
+// Baseline EMA + VWAP; nao implementa os filtros ADX/RSI do site.
 input
   Banca(1000.0);
   RiscoPct(1.0);
   MargemContrato(155.0);
-  StopPontos(100.0);
-  AlvoPontos(150.0);
+  CustoContrato(0.0);
+  PerdaHoje(0.0);
+  LimiteDiario(50.0);
+  StopPontos(100.0);   // 0: ATR14 simples * 0.65, minimo 20 pontos.
+  AlvoPontos(200.0);   // 0: 1.5 * distancia do stop.
   MaxContratos(1);
-  Inicio(915);
+  Inicio(915);        // Horario de ABERTURA da barra de sinal.
   FimEntradas(1600);
   SaidaHorario(1700);
+  OffsetStop(5.0);    // Tolerancia do stop-limit; nao garante execucao.
 var
-  Rapida, Lenta, VwapSessao, SomaPV, SomaV, PrecoTipico : Float;
-  RiscoContrato, LimiteRisco, DistStop, DistAlvo : Float;
-  Quantidade, LimiteMargem, LimiteStop : Integer;
+  Rapida, Lenta, VwapSessao, SomaPV, SomaV, PrecoTipico, VolQuantidade : Float;
+  RangeAtual, AtrSimples, RiscoContrato, LimiteRisco, DistStop, DistAlvo : Float;
+  StopOperacao, AlvoOperacao, OffsetArredondado : Float;
+  Quantidade, LimiteMargem, LimiteStop, Barras, Indice : Integer;
 begin
-  Rapida := MediaExp(9, Close);
-  Lenta := MediaExp(20, Close);
-  if Date <> Date[1] then
+  // Valores da barra anterior evitam duplicar acumulacoes na reavaliacao.
+  Barras := Barras[1] + 1;
+  if Barras = 1 then
   begin
-    SomaPV := 0;
-    SomaV := 0;
-  end;
-  PrecoTipico := (High + Low + Close) / 3;
-  SomaPV := SomaPV + PrecoTipico * Volume;
-  SomaV := SomaV + Volume;
-  if SomaV > 0 then
-    VwapSessao := SomaPV / SomaV;
-  DistStop := Round(StopPontos / 5) * 5;
-  DistAlvo := Round(AlvoPontos / 5) * 5;
-  Quantidade := 0;
-  if (Banca > 0) and (RiscoPct > 0) and (RiscoPct <= 100) and
-     (MargemContrato > 0) and (DistStop >= 5) and (DistAlvo >= 5) then
-  begin
-    RiscoContrato := DistStop * 0.20;
-    LimiteRisco := Banca * RiscoPct / 100;
-    LimiteStop := Trunc(LimiteRisco / RiscoContrato);
-    LimiteMargem := Trunc(Banca / MargemContrato);
-    Quantidade := LimiteStop;
-    if Quantidade > LimiteMargem then Quantidade := LimiteMargem;
-    if Quantidade > MaxContratos then Quantidade := MaxContratos;
-  end;
-  if (Time >= SaidaHorario) then
-  begin
-    if HasPosition then ClosePosition;
-  end
-  else if not HasPosition then
-  begin
-    if (Quantidade > 0) and (SomaV > 0) and (Time >= Inicio) and
-       (Time <= FimEntradas) and (Abs(Rapida - Lenta) >= 5) then
-    begin
-      if (Rapida > Lenta) and (Close > VwapSessao) then
-        BuyAtMarket(Quantidade)
-      else if (Rapida < Lenta) and (Close < VwapSessao) then
-        SellShortAtMarket(Quantidade);
-    end;
+    Rapida := Close;
+    Lenta := Close;
+    RangeAtual := Max(High - Low, Max(Abs(High - Open), Abs(Low - Open)));
   end
   else
   begin
+    // Mesma semente e fatores do engine.js, se a serie inicial for identica.
+    Rapida := 0.2 * Close + 0.8 * Rapida[1];
+    Lenta := (2.0 / 21.0) * Close + (19.0 / 21.0) * Lenta[1];
+    RangeAtual := Max(High - Low, Max(Abs(High - Close[1]), Abs(Low - Close[1])));
+  end;
+  AtrSimples := 0;
+  if Barras >= 14 then
+  begin
+    for Indice := 0 to 13 do
+      AtrSimples := AtrSimples + RangeAtual[Indice];
+    AtrSimples := AtrSimples / 14;
+  end;
+
+  SomaPV := 0;
+  SomaV := 0;
+  if Barras > 1 then
+  begin
+    if Date = Date[1] then
+    begin
+      SomaPV := SomaPV[1];
+      SomaV := SomaV[1];
+    end;
+  end;
+  PrecoTipico := (High + Low + Close) / 3;
+  // Volume e financeiro no Profit; o CSV do projeto pede quantidade.
+  VolQuantidade := QuantityVol(False, False);
+  SomaPV := SomaPV + PrecoTipico * VolQuantidade;
+  SomaV := SomaV + VolQuantidade;
+  VwapSessao := 0;
+  if SomaV > 0 then VwapSessao := SomaPV / SomaV;
+
+  // Floor(x + 0.5) reproduz Math.round do JS para distancias nao negativas.
+  DistStop := Max(20, Floor(AtrSimples * 0.65 / 5 + 0.5) * 5);
+  if StopPontos > 0 then DistStop := Max(5, Floor(StopPontos / 5 + 0.5) * 5);
+  DistAlvo := Floor(DistStop * 1.5 / 5 + 0.5) * 5;
+  if AlvoPontos > 0 then DistAlvo := Max(5, Floor(AlvoPontos / 5 + 0.5) * 5);
+  OffsetArredondado := Max(0, Floor(OffsetStop / 5 + 0.5) * 5);
+  Quantidade := 0;
+  if (Banca > 0) and (RiscoPct > 0) and (RiscoPct <= 100) and
+     (MargemContrato > 0) and (CustoContrato >= 0) and
+     (PerdaHoje >= 0) and (LimiteDiario >= 0) and (MaxContratos >= 1) and
+     (StopPontos >= 0) and (AlvoPontos >= 0) and (OffsetStop >= 0) then
+  begin
+    RiscoContrato := DistStop * 0.20 + CustoContrato;
+    LimiteRisco := Banca * RiscoPct / 100;
+    if LimiteDiario > 0 then
+      LimiteRisco := Max(0, Min(LimiteRisco, LimiteDiario - PerdaHoje));
+    LimiteStop := Floor(LimiteRisco / RiscoContrato);
+    LimiteMargem := Floor(Banca / MargemContrato);
+    Quantidade := Min(MaxContratos, Min(LimiteStop, LimiteMargem));
+  end;
+
+  // Preservar as distancias escolhidas quando a entrada foi solicitada.
+  if Time >= SaidaHorario then
+  begin
+    if HasPosition then ClosePosition;
+  end
+  else
+  begin
+    if not HasPosition then
+    begin
+      if (Barras >= 25) and (Quantidade > 0) and (SomaV > 0) and
+         (AtrSimples >= 10) and (Time >= Inicio) and (Time <= FimEntradas) and
+         (Abs(Rapida - Lenta) >= 5) then
+      begin
+        if (Rapida > Lenta) and (Close > VwapSessao) then
+        begin
+          StopOperacao := DistStop;
+          AlvoOperacao := DistAlvo;
+          BuyAtMarket(Quantidade);
+        end
+        else if (Rapida < Lenta) and (Close < VwapSessao) then
+        begin
+          StopOperacao := DistStop;
+          AlvoOperacao := DistAlvo;
+          SellShortAtMarket(Quantidade);
+        end;
+      end;
+    end;
+    // Ramo independente: reavaliar a protecao se a posicao ja for reconhecida.
+    // Conferir a PRIMEIRA barra no Profit: o fill pode ser reconhecido depois.
     if IsBought then
     begin
-      SellToCoverStop(BuyPrice - DistStop, BuyPrice - DistStop);
-      SellToCoverLimit(BuyPrice + DistAlvo);
+      SellToCoverStop(BuyPrice - StopOperacao,
+                      BuyPrice - StopOperacao - OffsetArredondado, Abs(PositionQty));
+      SellToCoverLimit(BuyPrice + AlvoOperacao, Abs(PositionQty));
     end
     else if IsSold then
     begin
-      BuyToCoverStop(SellPrice + DistStop, SellPrice + DistStop);
-      BuyToCoverLimit(SellPrice - DistAlvo);
+      BuyToCoverStop(SellPrice + StopOperacao,
+                     SellPrice + StopOperacao + OffsetArredondado, Abs(PositionQty));
+      BuyToCoverLimit(SellPrice - AlvoOperacao, Abs(PositionQty));
     end;
   end;
 end;

@@ -21,5 +21,6 @@ jobs:
           node --check engine.js
           node --check app.js
           node --check replay.mjs
+          node --check profit/reference.mjs
       - name: Testar motor e backtest
-        run: node --test engine.test.js
+        run: node --test
