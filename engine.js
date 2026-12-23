@@ -4,7 +4,7 @@ export const TICK = 5;
 const roundTick = n => Math.round(n / TICK) * TICK;
 const finite = n => Number.isFinite(n);
 
-export function parseCSV(text) {
+export function parseCSV(text, {market} = {}) {
   const rows = String(text).trim().split(/\r?\n/).filter(Boolean);
   if (rows.length < 2) throw Error('CSV sem candles. Inclua cabeçalho e dados.');
   const sep = rows[0].includes(';') ? ';' : ',';
@@ -21,6 +21,7 @@ export function parseCSV(text) {
     const value = key => Number((cells[indexes[key]] || '').replace(',', '.'));
     const c = {time,open:value('open'),high:value('high'),low:value('low'),close:value('close'),volume:indexes.volume < 0 ? 0 : value('volume')};
     if (!Object.values(c).every(finite) || c.time <= 0 || c.volume < 0 || c.high < Math.max(c.open,c.close,c.low) || c.low > Math.min(c.open,c.close,c.high)) throw Error(`Candle inválido na linha ${i+2}.`);
+    if(market==='WIN' && [c.open,c.high,c.low,c.close].some(price => Math.abs(price/TICK-Math.round(price/TICK))>1e-8)) throw Error(`Preço WIN fora do tick de 5 pontos na linha ${i+2}.`);
     if (i && c.time <= previousTime) throw Error(`Horários fora de ordem ou repetidos na linha ${i+2}.`);
     previousTime = c.time;
     return c;
@@ -117,13 +118,14 @@ export function backtest(candles, options={}) {
   const slip=Number(options.slippagePoints??5);
   if(!finite(slip)||slip<0||slip%TICK!==0) throw Error('Derrapagem deve ser múltiplo não negativo de 5 pontos.');
   const from=Math.max(74,Number(options.fromIndex??74)),to=Math.min(candles.length,Number(options.toIndex??candles.length));
+  if(!Number.isInteger(from)||!Number.isInteger(to)||from>to) throw Error('Intervalo de backtest inválido.');
   let equity=Number(options.bankroll||0),dailyLoss=0,day='';
   for(let i=from;i<to-1;i++){
     const currentDay=new Date(candles[i].time*1000).toISOString().slice(0,10);
     if(currentDay!==day){day=currentDay;dailyLoss=0;}
     // Only decide on a completed 15m candle. Enter at the NEXT 5m open.
     if(candles[i].time%900!==600||candles[i+1].time-candles[i].time!==300)continue;
-    const horizon=candles.slice(i+1,i+13);
+    const horizon=candles.slice(i+1,Math.min(i+13,to));
     if(horizon.length<12||horizon.some((c,k)=>c.time!==candles[i].time+(k+1)*300||new Date(c.time*1000).toISOString().slice(0,10)!==day))continue;
     const s=analyze(candles.slice(0,i+1),{...options,bankroll:equity,dailyLoss,now:candles[i].time+300});
     if(s.status==='wait')continue;
@@ -189,7 +191,7 @@ export function binaryBacktest(candles,{bankroll=500,riskPct=2,payout=0.8}={}){
     const won=signal.status==='up'?next.close>next.open:next.close<next.open;
     const netBRL=Math.round((won?stake*pay:-stake)*100)/100;
     balance=Math.round((balance+netBRL)*100)/100;
-    records.push({time:next.time,direction:signal.status,entry:next.open,expiry:next.close,stake,won,netBRL});
+    records.push({time:next.time,direction:signal.status,referencePrice:signal.referencePrice,entry:next.open,expiry:next.close,stake,won,netBRL});
   }
   const wins=records.filter(r=>r.won).length;
   return {trades:records.length,wins,losses:records.length-wins,winRate:records.length>=30?wins/records.length:null,finalBRL:balance,records};
