@@ -1,47 +1,40 @@
 <!doctype html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b1220" />
-  <title>Radar WIN • Laboratório de operações</title>
-  <link rel="stylesheet" href="./styles.css?v=20261223-2" />
-  <script type="module" src="./app.js?v=20261223-3"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <title>Radar WIN · Sinais de entrada</title>
+  <link rel="stylesheet" href="./sinais.css?v=20261224-1">
+  <script type="module" src="./sinais.js?v=20261224-1"></script>
 </head>
 <body>
-  <div class="shell">
-    <aside class="sidebar">
-      <div class="brand"><span class="brand-icon">◈</span><div><strong>RADAR<span>WIN</span></strong><small>Laboratório de operações</small></div></div>
-      <div class="side-label">PAINEL</div>
-      <nav aria-label="Navegação principal">
-        <a href="#operacao" class="nav-link active">▥ <span>Visão de operação</span></a>
-        <a href="#gestao" class="nav-link">◫ <span>Gestão de risco</span></a>
-        <a href="#profit" class="nav-link">◈ <span>Testar no Profit</span></a>
-        <a href="#validacao" class="nav-link">▤ <span>Validação</span></a>
-        <a href="#como-usar" class="nav-link">ⓘ <span>Como usar</span></a>
-      </nav>
-      <div class="side-bottom"><div class="status-dot"></div><div><strong>Modo de estudo</strong><small>Sem envio de ordens</small></div></div>
-    </aside>
-
-    <main class="main">
-      <header class="topbar"><div class="breadcrumb">Painel <span>/</span> Visão de operação</div><div class="top-right"><span class="source-pill" id="sourceLabel">● Aguardando dados</span><span class="avatar">WIN</span></div></header>
-      <div class="content">
-        <div class="page-heading"><div><div class="eyebrow">ANÁLISE E DISCIPLINA</div><h1>Seu mercado, com mais clareza.</h1><p>Leia o cenário, planeje o risco e registre os resultados antes de operar.</p></div><div class="heading-badge">WIN <span>·</span> B3</div></div>
-        <div class="notice" role="note"><span>ⓘ</span><div><strong>Dados de estudo.</strong> Sinais e estatísticas não garantem resultados. Use apenas cotações licenciadas e confira tudo na sua corretora antes de qualquer operação.</div></div>
-
-        <section id="operacao" class="section"><div class="section-title"><div><span class="section-kicker">01 / MERCADO</span><h2>Visão de operação</h2></div><span class="helper">Comece importando candles de 5 minutos</span></div>
-          <div class="mode-bar"><div class="tabs" role="tablist" aria-label="Mercado"><button type="button" class="tab active" data-mode="win" id="modeWin" aria-selected="true">Mini índice · WIN</button><button type="button" class="tab" data-mode="binary" id="modeBinary" aria-selected="false">Previsão 5 min · binárias</button></div><span id="statusLabel" class="mode-caption" role="status" aria-live="polite">Gráfico de 5 min · avaliação a cada 15 min</span></div><div class="import-meta"><label>Ativo e vencimento do CSV<input id="importAssetInput" placeholder="Ex.: WINZ26 ou EUR/USD" autocomplete="off" /></label><label>Origem dos dados<input id="importSourceInput" placeholder="Ex.: exportação Profit" autocomplete="off" /></label><span>Confirme que o arquivo corresponde ao ativo selecionado. A importação não verifica a origem do arquivo.</span></div>
-          <div class="dashboard-grid"><div class="main-column"><div class="card chart-card"><div class="card-header"><div><span class="card-overline">GRÁFICO</span><h3 id="chart-title">WIN · Candles de 5 minutos</h3></div><div class="card-actions"><label class="upload-btn" for="csvInput">↥ Importar CSV</label><input id="csvInput" type="file" accept=".csv,text/csv" hidden /><button type="button" class="text-btn" id="analyzeBtn">Reanalisar</button></div></div><div id="chart" class="chart" role="img" aria-label="Gráfico dos candles importados"><div class="chart-empty">Importe um arquivo CSV para visualizar o gráfico.<small>Colunas: time, open, high, low, close, volume</small></div></div><div class="chart-footer"><span id="data-range">Nenhum candle carregado</span><span id="last-update">Fonte: arquivo local</span></div></div>
-            <div class="card signals-card"><div class="card-header"><div><span class="card-overline">PLANEJAMENTO</span><h3>Sinal e contexto</h3></div><span class="small-tag" id="signal-timestamp">Aguardando fechamento</span></div><div id="signalPanel"><div class="signal-content"><div class="signal-direction"><small>LEITURA ATUAL</small><strong id="signal-side">Sem sinal</strong><span id="signal-quality">Aguardando dados suficientes</span></div><div class="signal-levels"><div><small>ENTRADA</small><strong id="signal-entry">—</strong></div><div><small>STOP</small><strong id="signal-stop">—</strong></div><div><small>ALVO</small><strong id="signal-target">—</strong></div></div></div><div class="signal-reason" id="signal-reason">Carregue candles e veja os critérios usados na análise. A decisão de não operar também faz parte do plano.</div></div><div class="signal-footer"><span id="confidence">Taxa histórica: indisponível</span><span id="signal-source">Somente candles fechados</span></div></div></div>
-            <div class="right-column"><div class="card quick-card" id="gestao"><div class="card-header"><div><span class="card-overline">PROTEÇÃO DA BANCA</span><h3>Gestão de risco</h3></div><span class="risk-icon">⌁</span></div><div class="field-grid"><label>Banca disponível (R$)<input id="accountInput" type="number" min="0" step="0.01" inputmode="decimal" value="1000" /></label><label>Risco por operação (%)<input id="riskInput" type="number" min="0" max="100" step="0.1" inputmode="decimal" value="1" /></label><label>Stop em pontos<input id="stopInput" type="number" min="5" step="5" inputmode="numeric" value="100" /></label><label>Custo por contrato (R$)<input id="feeInput" type="number" min="0" step="0.01" inputmode="decimal" value="0" /></label><label>Alvo em pontos<input id="targetInput" type="number" min="5" step="5" value="200" /></label><label>Margem por contrato (R$)<input id="marginInput" type="number" min="0" step="0.01" value="155" /></label><label>Perda hoje (R$)<input id="dailyLossInput" type="number" min="0" step="0.01" value="0" /></label><label>Limite diário (R$)<input id="maxDailyLossInput" type="number" min="0" step="0.01" value="50" /></label></div><div id="riskPanel"><div class="risk-result"><div><span>Perda máxima planejada</span><strong id="risk-amount">—</strong></div><div><span>Quantidade pelo risco</span><strong id="contract-count">—</strong></div></div><p class="fine-print" id="risk-message">A margem exigida pela corretora pode ser diferente; margem não representa a perda máxima.</p></div></div>
-            <div id="binaryFields" class="card checklist" hidden><span class="card-overline">ATIVO DA PLATAFORMA</span><h3>Previsão de 5 minutos</h3><div class="field-grid"><label>Ativo binário<select id="binaryAssetInput"><option>EUR/USD</option><option>USD/JPY</option><option>GBP/USD</option><option>USD/CAD</option><option>AUD/USD</option></select></label><label>Payout por acerto (%)<input id="payoutInput" type="number" min="1" max="100" step="1" value="87" /></label></div><p class="fine-print">Importe candles de 5 minutos deste mesmo ativo. O gráfico do WIN não é usado para prever binárias.</p></div><div class="card checklist"><span class="card-overline">ESTRATÉGIA EM ESTUDO</span><h3>Filtros e execução</h3><div class="field-grid"><label>Regra exibida<select id="strategyInput"><option value="baseline">EMA + VWAP (original)</option><option value="filtered" selected>Filtrada: ADX + RSI + candle</option></select></label><label>Derrapagem por lado (pontos)<input id="slippageInput" type="number" min="0" step="5" value="5" /></label></div><p class="fine-print">Os filtros podem reduzir sinais e também perder boas oportunidades. Compare resultados líquidos em dados reservados.</p></div><div class="card checklist"><span class="card-overline">ANTES DE OPERAR</span><h3>Checklist rápido</h3><div class="check-row"><span>1</span><div><strong>Confira a fonte</strong><small>Dados atuais e contrato correto?</small></div></div><div class="check-row"><span>2</span><div><strong>Defina o stop</strong><small>Qual o prejuízo em reais?</small></div></div><div class="check-row"><span>3</span><div><strong>Respeite o limite</strong><small>Se não couber na banca, aguarde.</small></div></div></div></div></div>
-        </section>
-
-        <section id="profit" class="section lower-section"><div class="section-title"><div><span class="section-kicker">TESTE DIRETO NA PLATAFORMA</span><h2>Testar no Profit</h2></div></div><div class="card profit-card"><div><strong>Use o gráfico e os dados do próprio Profit</strong><p>Abra o código NTSL, copie para o Editor de Estratégias, compile e rode o backtest experimental no WIN de 15 minutos em conta de simulação. Selecione EMA + VWAP (original) no site para conferir os sinais; ainda há diferenças de VWAP, horários e execução. Confira custos, período e resultados antes de decidir qualquer operação.</p><span id="profitStatus" role="status">Candidato ainda não compilado no Profit. Este site não está conectado à plataforma. Não habilite Automação nem use conta real.</span></div><a class="upload-btn profit-cta" href="./profit/RadarWIN_Backtest_15m.ntsl" target="_blank" rel="noopener" id="profitScript">Ver código para o Profit ↗</a></div></section>
-        <section id="validacao" class="section lower-section"><div class="section-title"><div><span class="section-kicker">02 / EVIDÊNCIAS</span><h2>Validação histórica</h2></div><span class="helper">Resultados medidos, nunca inventados</span></div><div id="statsPanel" class="stats-grid"><div class="stat"><span>Amostra</span><strong id="test-count">—</strong><small>operações avaliadas</small></div><div class="stat"><span>Acertos</span><strong id="test-winrate">—</strong><small>no arquivo importado</small></div><div class="stat"><span>Resultado líquido</span><strong id="test-pnl">—</strong><small>considerando custos</small></div><div class="stat"><span>Perda máxima</span><strong id="test-drawdown">—</strong><small>queda acumulada</small></div></div><div class="card validation-note" id="test-details">Importe um histórico para avaliar as regras. O desempenho passado não prevê o próximo candle.</div></section>
-        <section id="diario" class="section lower-section"><div class="section-title"><div><span class="section-kicker">03 / CONTROLE</span><h2>Diário de operações</h2></div></div><div class="card journal-card"><p>Registre o resultado líquido de cada operação simulada, incluindo custos.</p><form id="journalForm" class="journal-form"><label>Resultado em R$ (+ ganho / − perda)<input type="number" name="amount" step="0.01" required /></label><label>Observação<input name="note" maxlength="200" placeholder="O que motivou a decisão?" /></label><button type="submit" class="upload-btn">Registrar</button></form><div class="journal-actions"><button id="exportJournal" type="button" class="text-btn">Exportar CSV</button><button id="clearJournal" type="button" class="text-btn">Apagar diário</button></div><div id="journalList"></div></div></section><section id="como-usar" class="section lower-section"><div class="section-title"><div><span class="section-kicker">04 / PRIMEIROS PASSOS</span><h2>Como usar</h2></div></div><div class="steps"><div><b>01</b><h3>Prepare os dados</h3><p>Exporte candles OHLCV do WIN em 5 minutos da sua fonte autorizada e importe o CSV.</p></div><div><b>02</b><h3>Planeje o risco</h3><p>Informe sua banca e a distância do stop. Se a quantidade for zero, não há espaço para um contrato nesse limite.</p></div><div><b>03</b><h3>Valide antes</h3><p>Observe a amostra histórica, os custos e os períodos sem sinal. Execute somente na corretora, por decisão própria.</p></div></div></section>
-      </div>
-    </main>
-  </div>
+  <main class="signal-shell">
+    <header class="signal-header"><a class="brand" href="./">◈ <span>RADAR<span class="brand-gold">WIN</span></span></a><span class="read-only">Somente leitura · execução manual</span><a class="analysis-link" href="./analise.html">Análise e fontes ↗</a></header>
+    <div class="page-title"><div><span class="eyebrow">PAINEL DE SINAIS</span><h1>Entrada, direção e saída.</h1><p>O sinal só aparece com fonte atual e dentro da janela de entrada.</p></div><time id="clock" aria-label="Horário de São Paulo">—</time></div>
+    <noscript><p class="offline-note">Ative JavaScript para acompanhar a situação das fontes. Nenhum sinal está disponível.</p></noscript>
+    <div id="runtimeStatus" class="offline-note" role="status">Conferindo as fontes configuradas…</div>
+    <div class="signal-grid">
+      <section class="signal-card" id="winCard" aria-labelledby="winTitle">
+        <div class="card-top"><div><span class="eyebrow">MINI ÍNDICE · B3</span><h2 id="winTitle">WIN</h2></div><span class="connection" id="winSource">Sem fonte conectada</span></div>
+        <div class="direction" id="winDirection" role="status" aria-live="polite">AGUARDAR</div>
+        <p class="signal-reason" id="winReason">Sem fonte em tempo real conectada.</p>
+        <div class="validity" id="winValidity">Nenhuma entrada liberada</div>
+        <dl class="levels"><div><dt>Entrada de referência</dt><dd id="winEntry">—</dd></div><div><dt>Stop</dt><dd id="winStop">—</dd></div><div><dt>Alvo</dt><dd id="winTarget">—</dd></div></dl>
+        <dl class="details"><div><dt>Contratos</dt><dd id="winContracts">—</dd></div><div><dt>Risco planejado + reservas</dt><dd id="winRisk">—</dd></div><div><dt>Distância stop / alvo</dt><dd id="winDistances">—</dd></div><div><dt>Alvo bruto</dt><dd id="winGain">—</dd></div></dl>
+        <p class="exit-rule">Saída planejada pelo stop ou alvo. Os preços são referências; gaps e execução podem ampliar a perda.</p>
+      </section>
+      <section class="signal-card" id="binaryCard" aria-labelledby="binaryTitle">
+        <div class="card-top"><div><span class="eyebrow">BINÁRIAS · 5 MINUTOS</span><h2 id="binaryTitle">Ativo da plataforma</h2></div><span class="connection" id="binarySource">Sem fonte conectada</span></div>
+        <div class="direction" id="binaryDirection" role="status" aria-live="polite">AGUARDAR</div>
+        <p class="signal-reason" id="binaryReason">Sem fonte da plataforma conectada.</p>
+        <div class="validity" id="binaryValidity">Nenhuma entrada liberada</div>
+        <dl class="levels"><div><dt>Preço de referência</dt><dd id="binaryEntry">—</dd></div><div><dt>Entrada</dt><dd id="binaryEntryWindow">—</dd></div><div><dt>Vencimento / duração</dt><dd id="binaryExpiry">—</dd></div></dl>
+        <dl class="details"><div><dt>Valor por entrada</dt><dd id="binaryStake">—</dd></div><div><dt>Payout líquido</dt><dd id="binaryPayout">—</dd></div><div><dt>Ganho líquido se acertar</dt><dd id="binaryGain">—</dd></div><div><dt>Perda máxima do valor aplicado</dt><dd id="binaryLoss">—</dd></div><div><dt>Taxa de equilíbrio do payout</dt><dd id="binaryBreakEven">—</dd></div><div><dt>Empate</dt><dd id="binaryTie">—</dd></div></dl>
+        <p class="exit-rule">Liquidação no vencimento pelo preço da plataforma. Payout é retorno por acerto, não probabilidade de acerto.</p>
+      </section>
+    </div>
+    <footer><span>Hipóteses condicionais · taxa de acerto real ainda não medida.</span><span id="lastEvaluation">Aguardando dados</span></footer>
+  </main>
 </body>
 </html>

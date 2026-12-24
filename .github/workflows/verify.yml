@@ -22,5 +22,10 @@ jobs:
           node --check app.js
           node --check replay.mjs
           node --check profit/reference.mjs
+          node --check live-engine.js
+          node --check live-config.js
+          node --check signal-worker.js
+          node --check sinais.js
+          node --check connections.js
       - name: Testar motor e backtest
         run: node --test
