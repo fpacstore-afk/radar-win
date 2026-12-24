@@ -89,3 +89,16 @@ test('WIN CSV enforces exchange tick while other underlying prices remain valid'
   assert.throws(()=>parseCSV(csv.replace('100010','100011'),{market:'WIN'}),/tick/);
   assert.equal(parseCSV(csv.replaceAll('100000','1.10000').replaceAll('100005','1.10005').replaceAll('100010','1.10010').replaceAll('99995','1.09995')).length,2);
 });
+
+test('binary replay applies the declared tie rule without counting a refund as a win or loss',()=>{
+  const base=Date.parse('2026-12-01T12:00:00Z')/1000;
+  const candles=Array.from({length:360},(_,i)=>{const v=1.1+i*.00008+Math.sin(i/6)*.003;return {time:base+i*300,open:v,high:v+.001,low:v-.001,close:v+(Math.sin((i+1)/6)-Math.sin(i/6))*.003+.00008,volume:100};});
+  const first=binaryBacktest(candles,{bankroll:500,riskPct:2,payout:.87}).records[0];
+  const tied=candles.map(c=>c.time===first.time?{...c,close:c.open}:c);
+  const refund=binaryBacktest(tied,{bankroll:500,riskPct:2,payout:.87,tiePolicy:'refund'});
+  const loss=binaryBacktest(tied,{bankroll:500,riskPct:2,payout:.87,tiePolicy:'loss'});
+  assert.equal(refund.records[0].netBRL,0);assert.equal(refund.records[0].draw,true);assert.equal(refund.records[0].won,false);
+  assert.equal(loss.records[0].netBRL,-10);assert.equal(loss.records[0].draw,false);
+  assert.equal(refund.trades,refund.wins+refund.losses+refund.draws);
+  assert.throws(()=>binaryBacktest(tied,{tiePolicy:'guess'}),/empate/);
+});

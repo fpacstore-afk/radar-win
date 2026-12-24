@@ -2,6 +2,10 @@
 
 Atualizado em 23/12/2026. Revisão de continuação: compilação no Profit pendente; detalhes dos testes em `profit/VALIDACAO.md`. Este documento distingue software publicado, simulação e dados de mercado.
 
+## Revisão do painel de sinais
+
+A nova revisão separa `index.html` (sinais) e `analise.html` (laboratório). Um Web Worker valida snapshots de fornecedores configurados, com janela de entrada e bloqueio por atraso. **Não há fornecedor WIN/binário real conectado**; falta confirmar acesso de dados no Profit e a plataforma binária. Os CSVs servem apenas ao laboratório e não geram indicação ao vivo na página principal. A pesquisa está em `PESQUISA_OPERACOES.md`; o contrato de integração, em `DADOS_TEMPO_REAL.md`. Nenhuma taxa de acerto real foi medida.
+
 ## Funciona hoje
 
 - Interface estática no GitHub Pages; importação de candles CSV de 5 minutos; cálculo condicional de compra/venda/aguardar para WIN; stop, alvo, limite de banca e comparação retrospectiva.

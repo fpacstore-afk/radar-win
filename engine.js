@@ -177,11 +177,12 @@ export function binaryStudy(candles,options={}){
   return {status:direction,reason:`EMA 9/20, RSI ${momentum.toFixed(1)} e ADX ${strength.toFixed(1)} confirmam ${direction==='up'?'alta':'baixa'}. Hipótese para o próximo candle, sujeita a erro.`,confidence:null,entryTime:last.time+300,expiryTime:last.time+600,referencePrice:last.close};
 }
 
-export function binaryBacktest(candles,{bankroll=500,riskPct=2,payout=0.8}={}){
+export function binaryBacktest(candles,{bankroll=500,riskPct=2,payout=0.8,tiePolicy='loss'}={}){
   const initial=Number(bankroll),pct=Number(riskPct),pay=Number(payout);
   if(!finite(initial)||initial<=0||!finite(pct)||pct<=0||pct>100||!finite(pay)||pay<=0||pay>1)throw Error('Confira banca, risco e payout (entre 0 e 1).');
+  if(!['loss','refund'].includes(tiePolicy))throw Error('Confira a regra de empate: perda ou devolução.');
   const records=[];let balance=initial;
-  if(!Array.isArray(candles)||candles.length<91)return {trades:0,wins:0,losses:0,winRate:null,finalBRL:initial,records};
+  if(!Array.isArray(candles)||candles.length<91)return {trades:0,wins:0,losses:0,draws:0,winRate:null,finalBRL:initial,records};
   for(let i=89;i<candles.length-1;i++){
     const next=candles[i+1];
     if(next.time-candles[i].time!==300)continue;
@@ -190,10 +191,12 @@ export function binaryBacktest(candles,{bankroll=500,riskPct=2,payout=0.8}={}){
     const stake=Math.round(balance*pct)/100;
     if(stake<=0)break;
     const won=signal.status==='up'?next.close>next.open:next.close<next.open;
-    const netBRL=Math.round((won?stake*pay:-stake)*100)/100;
+    const draw=next.close===next.open&&tiePolicy==='refund';
+    const netBRL=Math.round((won?stake*pay:draw?0:-stake)*100)/100;
     balance=Math.round((balance+netBRL)*100)/100;
-    records.push({time:next.time,direction:signal.status,referencePrice:signal.referencePrice,entry:next.open,expiry:next.close,stake,won,netBRL});
+    records.push({time:next.time,direction:signal.status,referencePrice:signal.referencePrice,entry:next.open,expiry:next.close,stake,won,draw,netBRL});
   }
   const wins=records.filter(r=>r.won).length;
-  return {trades:records.length,wins,losses:records.length-wins,winRate:records.length>=30?wins/records.length:null,finalBRL:balance,records};
+  const draws=records.filter(r=>r.draw).length,losses=records.length-wins-draws;
+  return {trades:records.length,wins,losses,draws,winRate:wins+losses>=30?wins/(wins+losses):null,finalBRL:balance,records};
 }
