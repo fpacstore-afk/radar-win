@@ -65,7 +65,7 @@ test('binary fixed expiry reports the actual platform payout, currency, referenc
 });
 
 test('binary rejects stale payout, different platform/OTC/currency, mismatched expiry and unaffordable minimum',()=>{
-  for(const mutate of [f=>f.snapshot.contract.payoutTime=f.now-10,f=>f.snapshot.contract.payoutNet=87,f=>f.snapshot.contract.payoutNet=0,f=>f.snapshot.symbol='EUR/USD-OTC',f=>f.snapshot.provider='other platform',f=>f.snapshot.priceBasis='public-fx',f=>f.snapshot.contract.durationSeconds=60,f=>f.snapshot.contract.expiryTime+=60,f=>f.snapshot.contract.entryCutoff=f.now,f=>f.snapshot.contract.currency='USD',f=>f.snapshot.contract.minStake=11,f=>f.snapshot.contract.tiePolicy='unknown']){
+  for(const mutate of [f=>f.snapshot.contract.payoutTime=f.now-10,f=>f.snapshot.contract.payoutNet=87,f=>f.snapshot.contract.payoutNet=0,f=>f.snapshot.symbol='EUR/USD-OTC',f=>f.snapshot.provider='other platform',f=>f.snapshot.priceBasis='public-fx',f=>f.snapshot.contract.durationSeconds=60,f=>f.snapshot.contract.expiryTime+=60,f=>f.snapshot.contract.entryCutoff=f.now,f=>f.snapshot.contract.currency='USD',f=>f.snapshot.contract.minStake=11,f=>f.snapshot.contract.stakeStep=.015,f=>f.snapshot.contract.minStake=.005,f=>f.snapshot.contract.tiePolicy='unknown']){
     const f=binaryFixture();mutate(f);assert.equal(evaluate(f).status,'wait',String(mutate));
   }
 });

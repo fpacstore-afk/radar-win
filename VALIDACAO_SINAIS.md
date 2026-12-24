@@ -31,6 +31,6 @@ Servidor de teste na porta 3001, com HTTP 200 em loopback e no endereço não lo
 
 ## Limites da entrega
 
-**Nenhum feed real foi conectado.** O usuário ainda precisa informar a plataforma binária, o uso de OTC, a regra de cinco minutos e o acesso de dados disponível no Profit. O cliente de snapshots está implementado; o adaptador autorizado e a conexão efetiva permanecem pendentes. Metadados de fonte são declarações do adaptador, não prova independente de autenticidade.
+**Nenhum feed real foi conectado.** O usuário confirmou ter somente o Profit instalado e pediu ajuda para escolher a plataforma binária. A escolha técnica provisória para estudo/demo é Deriv, conforme COMPARACAO_PLATAFORMAS.md; não há recomendação de depósito real. A disponibilidade de dados, o produto, o uso de OTC e a regra de cinco minutos permanecem pendentes de confirmação. O cliente de snapshots está implementado; o adaptador autorizado e a conexão efetiva permanecem pendentes. Metadados de fonte são declarações do adaptador, não prova independente de autenticidade.
 
 Não foram medidos desempenho em mercado, latência real, execução manual, liquidação da plataforma ou validade prospectiva dos sinais. A revisão NTSL anterior continua sem compilação no Profit. Nenhuma automação de negociação ou envio de ordens foi implementado nesta revisão.

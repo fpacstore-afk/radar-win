@@ -7,6 +7,7 @@ const tick=value=>num(value)&&Math.abs(value/TICK-Math.round(value/TICK))<1e-8;
 const fresh=(time,now,age=MAX_QUOTE_AGE_SECONDS)=>num(time)&&time<=now+2&&now-time<age;
 const nonempty=value=>typeof value==='string'&&value.trim().length>0;
 const money=value=>Math.round(value*100)/100;
+const cents=value=>num(value)&&Math.abs(value*100-Math.round(value*100))<1e-8;
 
 export function endpointURL(value){
   const url=new URL(value);
@@ -49,7 +50,7 @@ export function validateSnapshot(snapshot,feed,now){
   }else if(feed.market==='binary'){
     if(!num(snapshot.quote.price)||snapshot.quote.price<=0||snapshot.priceBasis!=='platform')throw Error('A cotação deve ser a mesma usada pela plataforma de binárias.');
     const c=snapshot.contract;
-    if(!c||c.durationSeconds!==300||!['fixed','rolling'].includes(c.expiryMode)||!['refund','loss'].includes(c.tiePolicy)||!fresh(c.payoutTime,now)||!num(c.payoutNet)||c.payoutNet<=0||c.payoutNet>1||!['BRL','USD','EUR'].includes(c.currency)||!num(c.minStake)||c.minStake<=0||!num(c.stakeStep)||c.stakeStep<0.01)throw Error('Contrato binário incompleto: confirme duração de 5 min, payout líquido atual, moeda, mínimo e regra de empate.');
+    if(!c||c.durationSeconds!==300||!['fixed','rolling'].includes(c.expiryMode)||!['refund','loss'].includes(c.tiePolicy)||!fresh(c.payoutTime,now)||!num(c.payoutNet)||c.payoutNet<=0||c.payoutNet>1||!['BRL','USD','EUR'].includes(c.currency)||!cents(c.minStake)||c.minStake<0.01||!cents(c.stakeStep)||c.stakeStep<0.01)throw Error('Contrato binário incompleto: confirme duração de 5 min, payout líquido atual, moeda, mínimo e regra de empate.');
     if(c.expiryMode!==feed.expiryMode)throw Error('O tipo de vencimento difere do configurado na análise.');
     if(c.expiryMode==='fixed'&&(!num(c.expiryTime)||!num(c.entryCutoff)||c.entryCutoff>c.expiryTime||now>=c.entryCutoff||c.expiryTime>snapshot.sessionEndsAt))throw Error('Vencimento ou horário limite de entrada inválido.');
     if(c.expiryMode==='rolling'&&now+300>snapshot.sessionEndsAt)throw Error('A sessão não comporta cinco minutos após a entrada.');

@@ -35,7 +35,7 @@ Se ganhos pagam `valor × payout` e perdas consomem o valor integral, a taxa de 
 
 Empates, reembolsos, valor mínimo, moeda e disponibilidade do payout variam por contrato. A fonte deve informar a regra efetiva. O estudo histórico aceita perda ou devolução integral em empate; se houver reembolso parcial ou outra liquidação, o modelo atual precisa de adaptação antes de comparar resultados. Não se deve usar banca em reais para dimensionar uma conta em dólares sem uma conversão explícita: o painel mantém bancas e moedas separadas.
 
-Fontes primárias: [CFTC/SEC — Binary Options and Fraud](https://www.cftc.gov/LearnAndProtect/AdvisoriesAndArticles/fraudadv_binaryoptions.html) e [boletim conjunto em PDF](https://www.sec.gov/investor/alerts/ia_binary.pdf). As fontes explicam a liquidação, payout fixo e variantes de reembolso; não homologam uma plataforma específica. Nome da plataforma, regra de vencimento e uso de OTC ainda precisam ser confirmados pelo usuário.
+Fontes primárias: [CFTC/SEC — Binary Options and Fraud](https://www.cftc.gov/LearnAndProtect/AdvisoriesAndArticles/fraudadv_binaryoptions.html) e [boletim conjunto em PDF](https://www.sec.gov/investor/alerts/ia_binary.pdf). As fontes explicam a liquidação, payout fixo e variantes de reembolso; não homologam uma plataforma específica. A plataforma ainda está em escolha; a comparação solicitada pelo usuário está em [COMPARACAO_PLATAFORMAS.md](COMPARACAO_PLATAFORMAS.md). Regra de vencimento e uso de OTC dependem do produto escolhido.
 
 ## O que torna o sinal atual
 

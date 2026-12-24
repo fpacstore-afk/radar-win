@@ -4,7 +4,7 @@ Aplicativo educativo local para estudar candles do mini índice WIN em 5 minutos
 
 ## Tela principal e análise
 
-`index.html` contém apenas os cartões de sinais WIN e binárias. `analise.html` reúne gráficos, CSV, parâmetros, diário e fontes. A análise dos snapshots é feita em segundo plano por Web Worker; não depende de manter a página de análise aberta. Sem fornecedor real conectado, o painel mostra **Aguardar**. CSV não libera entradas ao vivo. Leia a [pesquisa de regras operacionais](PESQUISA_OPERACOES.md) e o [contrato de dados em tempo real](DADOS_TEMPO_REAL.md). Há um cliente de leitura preparado, mas nenhum adaptador ProfitDLL ou provedor binário foi conectado nesta revisão.
+`index.html` contém apenas os cartões de sinais WIN e binárias. `analise.html` reúne gráficos, CSV, parâmetros, diário e fontes. A análise dos snapshots é feita em segundo plano por Web Worker; não depende de manter a página de análise aberta. Sem fornecedor real conectado, o painel mostra **Aguardar**. CSV não libera entradas ao vivo. Leia a [pesquisa de regras operacionais](PESQUISA_OPERACOES.md) e o [contrato de dados em tempo real](DADOS_TEMPO_REAL.md) e a [comparação documental de plataformas](COMPARACAO_PLATAFORMAS.md). Há um cliente de leitura preparado, mas nenhum adaptador ProfitDLL ou provedor binário foi conectado nesta revisão.
 
 ## Iniciar
 
