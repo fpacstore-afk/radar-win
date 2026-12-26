@@ -27,5 +27,6 @@ jobs:
           node --check signal-worker.js
           node --check sinais.js
           node --check connections.js
+          node --check deriv-public.js
       - name: Testar motor e backtest
         run: node --test

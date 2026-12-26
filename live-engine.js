@@ -29,7 +29,7 @@ function validateCandles(candles,market,now){
   if(candles.slice(-12).some((c,i,array)=>i&&c.time-array[i-1].time!==300))throw Error('Histórico recente interrompido; aguarde uma hora contínua de dados.');
 }
 
-export function validateSnapshot(snapshot,feed,now){
+export function validateSnapshot(snapshot,feed,now,{marketOnly=false}={}){
   if(!num(now))throw Error('Relógio inválido.');
   if(!snapshot||snapshot.schemaVersion!==1||snapshot.mode!=='live'||snapshot.dataKind!=='market')throw Error('Fonte sem identificação de dados reais ao vivo; CSV, replay e demonstração não liberam entradas.');
   if(!nonempty(feed.symbol)||!nonempty(feed.provider))throw Error('Confirme o ativo e o provedor na página de análise.');
@@ -49,6 +49,7 @@ export function validateSnapshot(snapshot,feed,now){
     if(!tick(bid)||!tick(ask)||bid<=0||ask<bid)throw Error('Bid/ask WIN inválidos.');
   }else if(feed.market==='binary'){
     if(!num(snapshot.quote.price)||snapshot.quote.price<=0||snapshot.priceBasis!=='platform')throw Error('A cotação deve ser a mesma usada pela plataforma de binárias.');
+    if(marketOnly)return snapshot;
     const c=snapshot.contract;
     if(!c||c.durationSeconds!==300||!['fixed','rolling'].includes(c.expiryMode)||!['refund','loss'].includes(c.tiePolicy)||!fresh(c.payoutTime,now)||!num(c.payoutNet)||c.payoutNet<=0||c.payoutNet>1||!['BRL','USD','EUR'].includes(c.currency)||!cents(c.minStake)||c.minStake<0.01||!cents(c.stakeStep)||c.stakeStep<0.01)throw Error('Contrato binário incompleto: confirme duração de 5 min, payout líquido atual, moeda, mínimo e regra de empate.');
     if(c.expiryMode!==feed.expiryMode)throw Error('O tipo de vencimento difere do configurado na análise.');
@@ -64,7 +65,7 @@ export function evaluateSignal(snapshot,feed,options={},now=Date.now()/1000,conn
   if(connectionError)return wait(connectionError);
   if(!snapshot)return wait('Aguardando a primeira atualização da fonte.');
   try{
-    validateSnapshot(snapshot,feed,now);
+    validateSnapshot(snapshot,feed,now,{marketOnly:feed.market==='binary'});
     const decisionTime=snapshot.candles.at(-1).time+300;
     if(decisionTime%900!==0)return wait('Aguardando o próximo fechamento de 15 minutos.');
     const validUntil=decisionTime+ENTRY_WINDOW_SECONDS;
@@ -85,18 +86,22 @@ export function evaluateSignal(snapshot,feed,options={},now=Date.now()/1000,conn
         maxGainBRL:money(targetPoints*POINT_BRL*sizing.contracts),decisionTime,validUntil:Math.min(validUntil,snapshot.quote.time+MAX_QUOTE_AGE_SECONDS),quoteTime:snapshot.quote.time,
         reason:'Cenário condicional pelo bid/ask atual. Confira o preço e as saídas antes da execução manual; custos, gaps e execução podem ampliar a perda.'};
     }
-    const c=snapshot.contract,bank=Number(options.binaryBankroll),pct=Number(options.binaryRiskPct),loss=Number(options.binaryDailyLoss??0),limit=Number(options.binaryDailyLimit??0);
+    const signal=binaryStudy(snapshot.candles,{now});
+    if(signal.status==='wait')return wait(signal.reason);
+    const c=snapshot.contract?.proposals?{...snapshot.contract,...snapshot.contract.proposals[signal.status]}:snapshot.contract;
+    validateSnapshot({...snapshot,contract:c},feed,now);
+    const bank=Number(options.binaryBankroll),pct=Number(options.binaryRiskPct),loss=Number(options.binaryDailyLoss??0),limit=Number(options.binaryDailyLimit??0);
     if(!num(bank)||bank<=0||!num(pct)||pct<=0||pct>100||!num(loss)||loss<0||!num(limit)||limit<0||options.binaryCurrency!==c.currency)return wait('Confira banca, risco, limites e moeda da conta binária na análise.');
     const risk=Math.max(0,Math.min(bank*pct/100,limit>0?limit-loss:Infinity));
     const stake=money(Math.floor((risk+1e-9)/c.stakeStep)*c.stakeStep);
     if(stake<c.minStake||stake>risk+1e-8)return wait('O valor mínimo da plataforma excede o limite de risco.');
+    if(c.quotedStake!==undefined&&(!num(c.quotedStake)||Math.abs(stake-c.quotedStake)>1e-8))return wait('A proposta recebida não corresponde ao valor calculado. Aguarde nova cotação.');
     if(c.expiryMode==='fixed'&&c.expiryTime!==decisionTime+300)return wait('O vencimento fixo não corresponde ao próximo fechamento de 5 minutos.');
-    const signal=binaryStudy(snapshot.candles,{now});
-    if(signal.status==='wait')return wait(signal.reason);
     return {...signal,market:'binary',symbol:feed.symbol,provider:feed.provider,entry:snapshot.quote.price,stake,currency:c.currency,payoutNet:c.payoutNet,
       gain:money(stake*c.payoutNet),maxLoss:stake,breakEven:1/(1+c.payoutNet),tiePolicy:c.tiePolicy,expiryMode:c.expiryMode,durationSeconds:300,
       expiryTime:c.expiryMode==='fixed'?c.expiryTime:null,expiryIfEnteredNow:c.expiryMode==='rolling'?now+300:c.expiryTime,
       decisionTime,validUntil:Math.min(validUntil,snapshot.quote.time+MAX_QUOTE_AGE_SECONDS,c.payoutTime+MAX_QUOTE_AGE_SECONDS,c.expiryMode==='fixed'?c.entryCutoff:Infinity),quoteTime:snapshot.quote.time,
-      reason:'Hipótese de direção por cinco minutos, sem probabilidade individual medida. A plataforma determina o preço aceito e o vencimento efetivo.'};
+      studyOnly:snapshot.studyOnly===true,
+      reason:snapshot.studyOnly?'Cenário de estudo com preços e proposta públicos. Não corresponde a uma conta ou execução real; não há probabilidade individual medida.':'Hipótese de direção por cinco minutos, sem probabilidade individual medida. A plataforma determina o preço aceito e o vencimento efetivo.'};
   }catch(error){return wait(error.message);}
 }

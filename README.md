@@ -1,10 +1,14 @@
 # Radar WIN — painel de sinais e análise
 
-Aplicativo educativo local para estudar candles do mini índice WIN em 5 minutos, confirmar contexto em 15 minutos, dimensionar posição pela perda máxima e registrar operações. **Não envia ordens, não dispõe de cotações em tempo real por padrão e não promete rentabilidade.** A aba de binárias calcula uma previsão condicional de alta ou baixa para o próximo candle de cinco minutos a partir de um dos cinco pares selecionados (EUR/USD, USD/JPY, GBP/USD, USD/CAD e AUD/USD), com registro de vencimento e backtest de payout. Ela exige CSV próprio para cada par selecionado; o payout começa em 87% e pode ser editado para refletir a cotação real da plataforma. O app não recebe cotações em tempo real nem envia entradas à corretora.
+Aplicativo educativo com painel de cenários condicionais e laboratório separado. **Não envia ordens nem promete rentabilidade.** A conexão pública Deriv recebe preços, candles e propostas indicativas de CALL/PUT de 300 segundos, sem conta ou token. A banca desse estudo é fictícia em USD. WIN ainda exige uma fonte autorizada no Windows; ter o Profit instalado não conecta o site.
 
 ## Tela principal e análise
 
-`index.html` contém apenas os cartões de sinais WIN e binárias. `analise.html` reúne gráficos, CSV, parâmetros, diário e fontes. A análise dos snapshots é feita em segundo plano por Web Worker; não depende de manter a página de análise aberta. Sem fornecedor real conectado, o painel mostra **Aguardar**. CSV não libera entradas ao vivo. Leia a [pesquisa de regras operacionais](PESQUISA_OPERACOES.md) e o [contrato de dados em tempo real](DADOS_TEMPO_REAL.md) e a [comparação documental de plataformas](COMPARACAO_PLATAFORMAS.md). Há um cliente de leitura preparado, mas nenhum adaptador ProfitDLL ou provedor binário foi conectado nesta revisão.
+`index.html` mostra os cartões de sinais; `analise.html` reúne CSV, gráficos, parâmetros, diário e fontes. Um Web Worker processa os dados enquanto o painel está aberto, mesmo com a análise fechada. Dados desatualizados ou incompatíveis mantêm **Aguardar**, e CSV não libera entradas atuais.
+
+Na análise, escolha **Deriv pública · estudo sem conta** e **Usar dados públicos Deriv**. Novas instalações usam esse estudo por padrão; uma desconexão previamente salva é respeitada. O Volatility 100 é sintético da Deriv, **não é WIN/B3 nem EUR/USD OTC**. No teste real da API, EUR/USD não aceitou cinco minutos (mínimo intradiário informado: 15 min); o painel bloqueia instrumentos incompatíveis, sem trocar a duração silenciosamente. Uma cotação atual não significa que haja cenário técnico de entrada.
+
+Consulte [dados em tempo real](DADOS_TEMPO_REAL.md), [validação da Deriv](VALIDACAO_DERIV.md), [pesquisa operacional](PESQUISA_OPERACOES.md), [comparação de plataformas](COMPARACAO_PLATAFORMAS.md) e [conexão Profit no Windows](CONECTAR_PROFIT_WINDOWS.md). A escolha técnica da Deriv para estudo não homologa depósito, conta real ou oferta ao residente brasileiro.
 
 ## Iniciar
 
@@ -26,7 +30,7 @@ Dados em tempo real exigem licença e um adaptador autorizado: a ProfitDLL da Ne
 2. Criar adaptador privado e testes de consistência dos dados, horário de pregão, roll e falhas de conexão.
 3. Testar estratégia com histórico independente, separação temporal, taxas reais, slippage, dias distintos e cenários adversos; medir taxa de acerto, retorno líquido, drawdown e calibração por faixa.
 4. Fazer semanas de simulação e comparar sinais gravados antes da ocorrência com resultados posteriores; revisar erros e vieses.
-5. Avaliar integração de ordens apenas após controles de risco no servidor, confirmação humana e homologação na conta de simulação.
+5. Manter a integração somente de leitura; este projeto não inclui ativação de automação ou ordens reais.
 
 ## Fontes técnicas
 

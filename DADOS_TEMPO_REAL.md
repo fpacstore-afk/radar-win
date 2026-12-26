@@ -4,13 +4,23 @@ A página principal é o painel de sinais. `analise.html` contém gráficos, est
 
 ## O que existe e o que falta
 
-Existe um cliente GET de snapshots com validação e vencimento automático dos sinais. **Não existe adaptador ProfitDLL/RTD/DDE nem API de uma plataforma binária conectada.** É preciso confirmar o acesso ao market data WIN e a plataforma binária, implementar o adaptador autorizado, verificar candles e preços lado a lado e medir latência antes de chamar o conjunto de indicador operacional em tempo real.
+Existe um cliente GET de snapshots e um adaptador público nativo Deriv, com validação e vencimento dos cenários. **Não existe ponte ProfitDLL/RTD/DDE conectada.** A parte WIN depende de acesso/licença e validação no Windows; veja [o guia](CONECTAR_PROFIT_WINDOWS.md).
+
+### Fonte pública Deriv
+
+`deriv-public.js` usa apenas o canal oficial `wss://api.derivws.com/trading/v1/options/ws/public`, sem autenticação ou conta. A lista de requisições permitidas contém somente catálogo, contratos, histórico, ticks, horários, ping e propostas indicativas; não contém compra, venda ou autorização. Candles vêm do histórico de 300 segundos; volume não é disponibilizado e fica zero, sem uso de VWAP nessa regra binária.
+
+O adaptador consulta a disponibilidade CALL/PUT de 300 segundos, o calendário e as propostas por direção, com payout líquido calculado de `(retorno total − valor) / valor`. A proposta deve corresponder ao símbolo, valor e duração. O cenário usa o payout da direção escolhida, menos de dez segundos de idade e o mesmo valor fictício de estudo. Não consulta saldo nem execução. CALL/PUT estritos perdem no empate; o adaptador não solicita CALLE/PUTE.
+
+O orçamento fictício USD é separado da banca manual e não faz conversão cambial. R_100 e os demais índices sintéticos do catálogo são identificados como instrumentos Deriv, sem equivalência ao WIN. EUR/USD recusou cinco minutos no teste real e permanece bloqueado para entrada se a API continuar com essa condição. As condições podem mudar; são conferidas na conexão. Um preço público atual pode aparecer mesmo sem entrada válida. Veja [evidências e limites](VALIDACAO_DERIV.md).
+
+Reconexão tem espera progressiva até 30 segundos; falha de fonte bloqueia cenários. Histórico e propostas são atualizados aproximadamente a cada cinco segundos; catálogo/calendário, a cada minuto. Desconectar na análise fecha o canal e limpa as entradas. O navegador precisa continuar ativo; este não é monitoramento permanente no servidor.
 
 O serviço de dados deve ser privado, respeitar a licença e autorizar a origem exata do site via CORS. HTTPS é obrigatório fora de loopback. Um site HTTPS pode bloquear HTTP local por mixed content ou exigir permissão de rede local; não desative a segurança do navegador. Para produção, use serviço HTTPS autorizado ou aplicação na mesma origem de um proxy autenticado.
 
 Nunca coloque credenciais de corretora/DLL na página, no repositório ou na URL. O cliente usa `credentials: same-origin`; autenticação entre origens por token/cookie não foi implementada. Uma sessão autenticada no mesmo domínio, proxy privado ou acesso por VPN/rede autorizada precisa ser preparado fora do site estático. A página de análise não é uma área protegida por login: “discreta” significa separar a interface, não esconder segredos.
 
-## Fluxo
+## Fluxo de snapshots personalizados
 
 1. Na análise, informe provedor, contrato WIN e URLs de snapshots; confirme ativo normal/OTC e regra de vencimento binário. Preencha a banca/moeda binária separadamente. Salvar a configuração não verifica a fonte.
 2. O painel consulta cada URL em GET, sem corpo, a cada cerca de dois segundos após a consulta anterior terminar; timeout de cinco segundos, resposta máxima de 2 MB, até 5.000 candles por fonte, sem seguir redirecionamentos.
@@ -50,6 +60,7 @@ Cada candle precisa estar alinhado a 300 segundos. Duplicações, OHLC inválido
 - `symbol` distingue, por exemplo, `EUR/USD` de `EUR/USD-OTC`. A fonte precisa corresponder à cotação que a plataforma usa para aceitar e liquidar o contrato.
 - `priceBasis: platform`; `quote: {time,price}`.
 - `contract`: `durationSeconds: 300`, `expiryMode: fixed` ou `rolling`, `payoutNet` entre 0 e 1 (lucro líquido, não retorno total), `payoutTime`, `currency` (`BRL`, `USD` ou `EUR`), `minStake`, `stakeStep` (múltiplos a partir de zero, ao menos 0,01) e `tiePolicy` (`refund` ou `loss`).
+- O adaptador Deriv fornece `contract.proposals.up/down` com `payoutNet`, `payoutTime`, `quotedStake` e `minStake`. O motor combina os termos comuns com os da direção escolhida e recusa valor de estudo diferente da proposta. Snapshots simples continuam aceitando os campos diretamente em `contract`.
 - No vencimento fixo: também `expiryTime` e `entryCutoff`. Para esta regra, o vencimento precisa ser o próximo fechamento de cinco minutos após a decisão. O corte da plataforma pode reduzir a janela do painel.
 - Em duração móvel: a tela mostra cinco minutos após execução; não registra um vencimento real antes de a plataforma aceitar uma entrada. O backtest OHLC não valida essa execução.
 
