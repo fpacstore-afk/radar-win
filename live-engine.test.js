@@ -86,3 +86,12 @@ test('configuration keeps live binary bankroll/currency separate from WIN and co
   const config=readConfig(storage);assert.equal(config.options.bankroll,1000);assert.equal(config.options.binaryBankroll,200);assert.equal(config.options.binaryCurrency,'USD');assert.equal(config.feeds.binary.symbol,'EUR/USD-OTC');assert.equal(config.feeds.binary.url,'');
   assert.throws(()=>validateSnapshot({},config.feeds.binary,0));
 });
+
+test('directional proposals must match the chosen signal, exact stake and fresh quote',()=>{
+  const f=binaryFixture();f.feed.expiryMode='rolling';f.snapshot.studyOnly=true;
+  const direction=binaryStudy(f.snapshot.candles,{now:f.now}).status;
+  f.snapshot.contract={durationSeconds:300,expiryMode:'rolling',currency:'BRL',stakeStep:.01,tiePolicy:'loss',proposals:{up:{payoutNet:.81,payoutTime:f.now,minStake:2,quotedStake:10},down:{payoutNet:.89,payoutTime:f.now,minStake:2,quotedStake:10}}};
+  const signal=evaluate(f);assert.equal(signal.status,direction);assert.equal(signal.payoutNet,direction==='up'?.81:.89);assert.equal(signal.studyOnly,true);
+  f.snapshot.contract.proposals[direction].quotedStake=5;assert.match(evaluate(f).reason,/valor calculado/);
+  f.snapshot.contract.proposals[direction].quotedStake=10;f.snapshot.contract.proposals[direction].payoutTime=f.now-10;assert.equal(evaluate(f).status,'wait');
+});

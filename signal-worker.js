@@ -1,9 +1,10 @@
 import {endpointURL,evaluateSignal} from './live-engine.js';
-let config=null,generation=0,cache={},errors={},timer,controller;
+import {DerivPublicSource} from './deriv-public.js';
+let config=null,generation=0,cache={},errors={},timer,controller,publicSource,marketData={};
 function emit(){
   if(!config)return;
   const now=Date.now()/1000;
-  postMessage({type:'signals',generation,now,signals:Object.fromEntries(['win','binary'].map(key=>[key,evaluateSignal(cache[key],config.feeds[key],config.options,now,errors[key])]))});
+  postMessage({type:'signals',generation,now,marketData,signals:Object.fromEntries(['win','binary'].map(key=>[key,evaluateSignal(cache[key],config.feeds[key],config.options,now,errors[key])]))});
 }
 async function poll(version){
   if(version!==generation)return;
@@ -12,7 +13,7 @@ async function poll(version){
   const timeout=setTimeout(()=>requestController.abort(),5000);
   await Promise.all(['win','binary'].map(async key=>{
     const feed=config.feeds[key];
-    if(!feed.url)return;
+    if(!feed.url||feed.adapter==='deriv-public')return;
     try{
       const response=await fetch(endpointURL(feed.url),{signal:requestController.signal,cache:'no-store',credentials:'same-origin',redirect:'error',headers:{Accept:'application/json'}});
       if(!response.ok)throw Error(`Fonte indisponível (HTTP ${response.status}).`);
@@ -28,7 +29,13 @@ async function poll(version){
 }
 onmessage=event=>{
   if(event.data?.type!=='configure')return;
-  generation=event.data.generation;config=event.data.config;cache={};errors={};
+  generation=event.data.generation;config=event.data.config;cache={};errors={};marketData={};
+  publicSource?.stop();publicSource=null;
+  const version=generation;
+  if(config.feeds.binary.adapter==='deriv-public'){
+    try{publicSource=new DerivPublicSource({feed:config.feeds.binary,options:config.options,onUpdate:update=>{if(version!==generation)return;cache.binary=update.snapshot;errors.binary=update.error;marketData.binary=update.marketData;emit();}}).start();}
+    catch(error){errors.binary=error.message;}
+  }
   clearTimeout(timer);controller?.abort();emit();poll(generation);
 };
 setInterval(emit,1000);

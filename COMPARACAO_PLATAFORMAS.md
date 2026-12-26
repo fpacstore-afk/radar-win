@@ -27,8 +27,8 @@ Não foi obtida uma confirmação positiva no cadastro CVM para a oferta de bin�
 
 ## Condições do protótipo
 
-- A escolha da Deriv não conecta o site automaticamente nem abre conta. O cliente atual recebe snapshots genéricos; não foi escrito um adaptador Deriv nem feita qualquer assinatura de feed.
-- Verificar na documentação oficial se o produto disponível usa preço de entrada, vencimento e payout compatíveis com o modelo. Contas demo e reais não comprovam a mesma execução.
+- Foi implementado um adaptador oficial público de leitura, sem conta/token, e observada cotação atual no Chrome. Não abre conta nem envia ordens. O estudo de USD usa banca fictícia, independente da conta manual.
+- No teste público de 24/12/2026, EUR/USD recusou CALL/PUT de 300 segundos, e o catálogo informou mínimo intradiário de 15 minutos. R_100 aceitou propostas de 300 segundos. Portanto a escolha técnica não entrega FX de cinco minutos; oferece estudo do instrumento sintético explicitamente identificado. Disponibilidade pública não comprova elegibilidade da conta/residência, execução nem saque. Veja [VALIDACAO_DERIV.md](VALIDACAO_DERIV.md).
 - Duração de 300 segundos após execução e vencimento fixo de cinco minutos são tratados de forma distinta. Um contrato de evento negociado em bolsa também pode ter preço de aquisição/taxas distintos do payout percentual do modelo atual.
 - Índices sintéticos de um fornecedor não são o mini índice WIN/B3. Normal e OTC não compartilham automaticamente a mesma série de preços.
 - Não usar APIs de terceiros que imitem sessão de usuário, extrair cotações de widgets ou transmitir credenciais ao site estático. Não executar ordens na integração de dados.
